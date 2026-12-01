@@ -93,7 +93,7 @@ class CortexSubmissionTests(unittest.TestCase):
         self.assertEqual({p.name for p in shared.iterdir() if p.is_dir()}, {'setup', 'using-supaflow'})
         for name in ('setup', 'using-supaflow'):
             path = f'skills/{name}/SKILL.md'
-            shared = openai_source_files()[path].decode().split('---\n', 2)[2]
+            shared = (ROOT / 'plugins/supaflow' / path).read_text().split('---\n', 2)[2]
             if name == 'setup':
                 shared = shared.replace(
                     '[Supaflow workflow skill](../using-supaflow/SKILL.md)',

@@ -26,8 +26,10 @@ class SubmissionBundleTests(unittest.TestCase):
             with ZipFile(archive) as bundle:
                 files = {name: bundle.read(name) for name in bundle.namelist()}
                 self.assertEqual(files, self.files)
-                self.assertEqual(len(files), 5)
-                self.assertEqual(validate_bundle(files)["version"], "1.1.1")
+                self.assertEqual([p for p in files if p.startswith("skills/build-supaflow-connector/")],
+                                 ["skills/build-supaflow-connector/SKILL.md"])
+                self.assertIn(b"../build-supaflow-connector/SKILL.md", files["skills/using-supaflow/SKILL.md"])
+                self.assertEqual(validate_bundle(files)["version"], "1.2.0")
 
     def test_onboarding_reference_resolves_to_a_packaged_skill(self):
         manifest = validate_bundle(self.files)
@@ -68,6 +70,16 @@ class SubmissionBundleTests(unittest.TestCase):
 
     def test_missing_skill_fails_instead_of_silently_shipping_mcp_only(self):
         del self.files["skills/using-supaflow/SKILL.md"]
+        with self.assertRaises(ValueError):
+            validate_bundle(self.files)
+
+    def test_unreviewed_connector_edits_and_internal_files_are_rejected(self):
+        path = "skills/build-supaflow-connector/SKILL.md"
+        self.files[path] += b"extra instructions"
+        with self.assertRaisesRegex(ValueError, "digest"):
+            validate_bundle(self.files)
+        self.files = source_files()
+        self.files["skills/build-supaflow-connector/references/CONNECTOR_DOCS_MARKETING.md"] = b"internal"
         with self.assertRaises(ValueError):
             validate_bundle(self.files)
 
