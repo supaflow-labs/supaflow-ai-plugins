@@ -30,6 +30,19 @@ differ. The hosted CoCo candidate is assembled separately under
 authorization and refresh must pass live verification before release. The
 experimental Cortex Agent integration remains separate.
 
+## Packaging CLI guidance alongside MCP
+
+OpenAI ships one plugin with the hosted app, setup and pipeline skills, and a standalone Python source connector skill. All three skills are discoverable. The connector skill checks local execution and CLI availability before creating files. Hosted operations use the app independently. The optional Supaflow Code edition provides the separate CLI-backed stdio server.
+
+| Client | Package behavior |
+| --- | --- |
+| ChatGPT and hosted Supaflow connections | Ship the hosted app and the CLI-aware Python source connector skill together. Every workspace operation uses the selected workspace ID. |
+| Local Codex | Supaflow Code declares `requires_local_executor` for the package. Its setup gate checks execution on the intended machine, the CLI, and workspace access before account operations. |
+| Claude Code | The marketplace offers separate hosted and local packages. Supaflow Code resolves the local server or CLI before acting. Claude's skill `compatibility` field describes prerequisites but the client does not enforce it. [Claude skill reference](https://code.claude.com/docs/en/skills#frontmatter-reference) |
+| Cortex Code CLI | The current candidate ships hosted MCP and a Snowflake Native App skill. An opt-in local edition would need its own assembled package and verification on a machine with the Supaflow CLI. CoCo discovers skills from active plugins, and its CLI and Desktop share skill registrations. [CoCo plugin discovery](https://docs.snowflake.com/en/user-guide/cortex-code/cortex-code-plugins) · [CoCo skill discovery](https://docs.snowflake.com/en/user-guide/cortex-code/cortex-code-desktop/skills) |
+
+For a future CoCo local edition, exercise CLI present, CLI missing, and shell restricted on the intended host before advertising support. Check discovery from Desktop too. A shell on a remote executor proves nothing about access to the user's agent machine. Local authentication and workspace selection apply to operations against the account. An available local executable can display command help offline.
+
 ## Token lifecycle
 
 New connections discover Clerk through Supaflow's protected-resource metadata,

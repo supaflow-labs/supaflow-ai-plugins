@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "app-6abadf90c69881919b46c92f36bcfc99",
-  "version": "1.1.1",
-  "description": "Build, run, monitor, and troubleshoot data pipelines with Supaflow.",
+  "version": "1.2.0",
+  "description": "Run and troubleshoot data pipelines in ChatGPT. Build and test custom Python source connectors where the Supaflow CLI is available.",
   "author": {
     "name": "Supaflow, LLC",
     "email": "support@supa-flow.io",
@@ -13,7 +13,8 @@
   "license": "MIT",
   "keywords": [
     "supaflow", "data pipelines", "data integration", "data replication",
-    "etl", "elt", "dbt", "data transformation", "reverse etl", "pipeline orchestration"
+    "etl", "elt", "dbt", "data transformation", "reverse etl", "pipeline orchestration",
+    "custom connectors", "Python source connectors"
   ],
   "extensions": {
     "com.openai": {
@@ -21,7 +22,7 @@
       "interface": {
         "displayName": "Supaflow",
         "shortDescription": "ETL data pipelines & dbt core",
-        "longDescription": "Build and run data pipelines directly in ChatGPT. Move data across SaaS apps, databases, data warehouses, and data lakes. Transform data using dbt Core™ models and sync data to your business apps with reverse ETL. Orchestrate pipelines, manage schedules, and troubleshoot issues—all through conversation.\n\nGetting started: create a Supaflow account or sign in, install the plugin, and authorize Supaflow. Ask for help getting started to verify your workspace and available connections. Configure source and destination credentials securely in Supaflow before creating or running a pipeline; never paste credentials into chat. Setup guide: https://www.supa-flow.io/agentic-data-pipelines/chatgpt-plugin",
+        "longDescription": "Plan a pipeline from Salesforce to Snowflake, schedule a sync, or find out why a run failed. Use your connected Supaflow workspace to move data between apps and warehouses, run dbt Core™ models, and sync results back to business apps with reverse ETL.\n\nNeed a source Supaflow doesn’t already cover? In desktop Work or Codex with access to the Supaflow CLI, ask ChatGPT to scaffold a Python source connector, fill in its read method, and test it against sample records.\n\nGetting started: create a Supaflow account or sign in, install the plugin, and authorize Supaflow. Ask for help getting started to verify your workspace and available connections. Configure source and destination credentials securely in Supaflow before creating or running a pipeline; never paste credentials into chat. Setup guide: https://www.supa-flow.io/agentic-data-pipelines/chatgpt-plugin",
         "developerName": "Supaflow, LLC",
         "category": "Data & Analytics",
         "capabilities": [],
@@ -32,13 +33,13 @@
         "defaultPrompt": [
           "Plan a Salesforce-to-Snowflake pipeline for Accounts and Opportunities, then ask me before creating it",
           "Show me which pipelines failed in the last 24 hours, explain why, and recommend the next action",
-          "Run my HubSpot-to-Snowflake pipeline, monitor the job to completion, and summarize the outcome"
+          "Build a Python source connector for an Orders API and test it with two sample orders using my local Supaflow CLI"
         ],
         "logo": "./assets/logo.png",
         "composerIcon": "./assets/logo.png"
       },
       "publication": {
-        "release_notes": "Clarifies sequential pipeline-schema pagination through sparse and empty pages. Prevents skipped-offset and binary-search probes, preserves fixed traversal scope and page size, and avoids unnecessary field detail for object-name inspection. Keeps the existing onboarding, listing, production MCP connection, and OAuth configuration."
+        "release_notes": "Clarifies sequential pipeline-schema pagination through sparse and empty pages. Prevents skipped-offset and binary-search probes, preserves fixed traversal scope and page size, and avoids unnecessary field detail for object-name inspection. Adds connector development for environments with the Supaflow CLI and keeps hosted pipeline operations on the existing Supaflow app."
       }
     }
   }
