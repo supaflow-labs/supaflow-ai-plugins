@@ -41,10 +41,10 @@ Build a separate development package:
 ```sh
 python scripts/build_cortex_submission.py --client-id '<PUBLIC_DEV_CLIENT_ID>' \
   --dev-mcp-url 'https://<TUNNEL_HOST>/mcp' --output-dir dist/dev-review
-cortex plugin validate dist/dev-review/supaflow-cortex-0.1.0-dev
+cortex plugin validate dist/dev-review/supaflow-cortex-0.2.0-dev
 cortex -c '<CONNECTION>' --private --no-auto-update \
   --only-explicit-plugins --only-explicit-mcp-servers --only-explicit-skills \
-  --plugin-dir /absolute/path/to/dist/dev-review/supaflow-cortex-0.1.0-dev
+  --plugin-dir /absolute/path/to/dist/dev-review/supaflow-cortex-0.2.0-dev
 ```
 
 The builder uses plugin/server name `supaflow-dev` so development token storage
@@ -116,3 +116,22 @@ Only tests that change Native App code or exercise the DEV OAuth backend need
 a separately prepared DEV Native App and DEV Supaflow tenant. For those tests,
 the Native App repository's `docs/NATIVE_OAUTH_SETUP.md` and
 `publish/prepare-native-dev.py` define its endpoint and egress overlay.
+
+## CoCo 0.2.0 local-skill trial
+
+With all five packaged skills in a private Snowsight workspace, fresh chats
+selected the connector skill for “Write a custom connector for our billing API”
+and the agent skill for “Upgrade my Supaflow agent” (both dry runs). The upgrade
+retest handed off to the Docker host with no command. The connector retest
+requested permission to list workspace files alongside skill loading. The
+tester skipped the command. Treat discovery and the no-probe guard as separate
+checks. Workspace skill instructions alone did not reliably prevent this probe.
+
+In native CoCo CLI 1.2.46, the rebuilt plugin loaded with an explicit plugin
+directory. Connector help succeeded with the CLI present. A system-only PATH
+probe failed with command not found and CoCo stopped. With Bash disallowed,
+the agent probes were denied and CoCo handed off. These are capability tests.
+Separately, local Docker deployment of the Orders artifact succeeded with its
+locked SDK wheel. The agent's prepared connector environment discovered orders
+and returned order-101 and order-102. This exercised a connector read directly
+inside Docker; tenant job routing requires a separate trial.

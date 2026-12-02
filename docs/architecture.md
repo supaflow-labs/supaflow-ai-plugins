@@ -39,9 +39,9 @@ OpenAI ships one plugin with the hosted app, setup and pipeline skills, and CLI 
 | ChatGPT and hosted Supaflow connections | Ship the hosted app and the CLI-aware Python source connector skill together. Every workspace operation uses the selected workspace ID. |
 | Local Codex | Supaflow Code declares `requires_local_executor` for the package. Its setup gate checks execution on the intended machine, the CLI, and workspace access before account operations. |
 | Claude Code | The marketplace offers separate hosted and local packages. Supaflow Code resolves the local server or CLI before acting. Claude's skill `compatibility` field describes prerequisites but the client does not enforce it. [Claude skill reference](https://code.claude.com/docs/en/skills#frontmatter-reference) |
-| Cortex Code CLI | The current candidate ships hosted MCP and a Snowflake Native App skill. An opt-in local edition would need its own assembled package and verification on a machine with the Supaflow CLI. CoCo discovers skills from active plugins, and its CLI and Desktop share skill registrations. [CoCo plugin discovery](https://docs.snowflake.com/en/user-guide/cortex-code/cortex-code-plugins) · [CoCo skill discovery](https://docs.snowflake.com/en/user-guide/cortex-code/cortex-code-desktop/skills) |
+| Cortex Code | One package carries hosted MCP, SQL-based Native App setup and two local CLI skills. Snowsight and cloud sessions hand off local work. Local CoCo CLI must verify the intended host and tools before acting. |
 
-For a future CoCo local edition, exercise CLI present, CLI missing, and shell restricted on the intended host before advertising support. Check discovery from Desktop too. A shell on a remote executor proves nothing about access to the user's agent machine. Local authentication and workspace selection apply to operations against the account. An available local executable can display command help offline.
+For the CoCo local workflows, exercise CLI present, CLI missing, and shell restricted on the intended host before advertising support. Check discovery from Desktop too. A shell on a remote executor proves nothing about access to the user's agent machine. Local authentication and workspace selection apply to operations against the account. An available local executable can display command help offline.
 
 ## Token lifecycle
 

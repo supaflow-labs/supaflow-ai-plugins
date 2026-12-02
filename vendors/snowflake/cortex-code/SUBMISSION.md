@@ -64,15 +64,15 @@ The CoCo builder itself uses only the standard library. From the repository root
 python -m unittest discover -s scripts -p 'test_*.py'
 python scripts/validate.py
 python scripts/build_cortex_submission.py --draft
-cortex plugin validate dist/supaflow-cortex-0.1.0-draft
+cortex plugin validate dist/supaflow-cortex-0.2.0-draft
 ```
 
 Once the dedicated public client is registered and configured, build into a new
 output location using `--client-id '<REGISTERED_PUBLIC_CLIENT_ID>'` without
 `--draft`. Never supply a secret. Existing artifacts are intentionally not
-overwritten. Inspect the extracted package and ZIP; only the eleven reviewed
+overwritten. Inspect the extracted package and ZIP; only the thirteen reviewed
 files belong in either. Validate that exact extracted release with CoCo.
-The third skill, `setup-supaflow-native-app`, must come from the CoCo provider
+The SQL skill, `setup-supaflow-native-app`, must come from the CoCo provider
 source. Shared ChatGPT/Claude skills remain unchanged. Test Native App setup
 separately from hosted MCP using the bounded checks in [DEV-TESTING.md](DEV-TESTING.md).
 
@@ -129,16 +129,17 @@ Snowflake account; it does not submit to a global marketplace.
 
 The CoCo contribution uses Apache 2.0 with the shared content's MIT notice retained
 in `NOTICE`. Preserve both files when preparing the upstream contribution. Prepare
-a PR adding the exact extracted package at `plugins/supaflow/` and a row in the
-upstream Plugins table. Follow the current Snowflake Labs contributor review
+a PR updating the existing package at `plugins/supaflow/` with the exact
+extracted files. Update the existing Plugins table entry if its details change. Follow the current Snowflake Labs contributor review
 skill and requirements. Keep the source commit, package hash, native validation,
 OAuth evidence, functional evidence and limitations with the submission.
 Opening that PR or contacting maintainers requires a separate explicit request.
 
-Suggested PR title: `feat(supaflow): add hosted data pipeline plugin`
+Suggested PR title: `feat(supaflow): add local connector development and agent skills`
 
-Suggested body: Adds Supaflow's hosted MCP plugin for Cortex Code. Users connect
-through browser OAuth, select a workspace, and operate pipelines with reviewed
-object scope. The package reuses the existing hosted runtime and does not install
-executables or expose local-agent controls. Attach actual validation and live
-OAuth results here before submission; do not substitute planned tests.
+Suggested body: Updates the existing Supaflow plugin for Cortex Code with local
+Python source connector development and private Docker agent management. Users
+can build and test a connector on their development machine and deploy its wheel
+on the Docker host. The package also supports hosted pipeline operations and
+SQL-based Snowflake Native App setup. Attach the validation results and identify
+the environments covered by each trial.

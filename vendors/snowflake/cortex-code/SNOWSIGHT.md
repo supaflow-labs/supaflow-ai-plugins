@@ -6,6 +6,10 @@ separate Snowsight feature; this procedure does not install them. See Snowflake'
 [skills and plugins documentation](https://docs.snowflake.com/en/user-guide/cortex-code/cortex-code-snowsight/skills-and-plugins)
 and [Snowsight MCP connector documentation](https://docs.snowflake.com/en/user-guide/cortex-code/cortex-code-snowsight/mcp-connectors).
 
+For requests to build a Python connector or manage a private Docker agent, direct
+the user to local CoCo CLI on the intended host. Skip shell and Docker probes in
+Snowsight. Continue independent workspace requests through hosted MCP.
+
 ## Configuration
 
 For DEV, retain the restricted HTTPS tunnel and exact resource configuration in

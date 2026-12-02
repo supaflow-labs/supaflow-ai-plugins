@@ -86,6 +86,7 @@ class CortexSubmissionTests(unittest.TestCase):
         self.assertEqual({p for p in self.files if p.startswith('skills/')}, {
             'skills/setup/SKILL.md', 'skills/using-supaflow/SKILL.md',
             'skills/setup-supaflow-native-app/SKILL.md',
+            'skills/build-supaflow-connector/SKILL.md', 'skills/manage-supaflow-agent/SKILL.md',
         })
         self.assertEqual(self.files[NATIVE_SKILL], (SOURCE / NATIVE_SKILL).read_bytes())
         self.assertNotIn(NATIVE_SKILL, openai_source_files())
@@ -98,7 +99,24 @@ class CortexSubmissionTests(unittest.TestCase):
                 shared = shared.replace(
                     '[Supaflow workflow skill](../using-supaflow/SKILL.md)',
                     '`using-supaflow` skill bundled with this plugin')
-            self.assertEqual(self.files[path].decode().split('---\n', 2)[2], shared)
+            packaged = self.files[path].decode().split('---\n', 2)[2]
+            if name == 'using-supaflow':
+                self.assertIn('In Snowsight or cloud sessions', packaged)
+                heading, routing, rest = packaged.split('\n\n', 2)
+                self.assertIn('setup-supaflow-native-app', routing)
+                packaged = heading + '\n\n' + rest
+            self.assertEqual(packaged, shared)
+
+    def test_local_gate_precedes_cli_operations_even_on_direct_invocation(self):
+        for name in ('build-supaflow-connector', 'manage-supaflow-agent'):
+            path = f'skills/{name}/SKILL.md'
+            _, gate, rest = self.files[path].decode().split('---\n', 2)[2].split('\n\n', 2)
+            self.assertIn('In Snowsight or a managed cloud session, stop before probing', gate)
+            self.assertIn('Local Docker deployment cannot install a custom wheel into SPCS', gate)
+            self.assertIn('supaflow ', rest)
+            with self.assertRaises(ValueError):
+                validate_bundle(dict(self.files, **{path: rest.encode()}), draft=True)
+
 
     def test_all_cortex_skills_have_catalog_metadata_and_trigger_descriptions(self):
         required = {'name', 'id', 'title', 'summary', 'description', 'tools', 'prompt',
@@ -119,7 +137,12 @@ class CortexSubmissionTests(unittest.TestCase):
                 self.assertEqual(metadata['authors'], ['Supaflow LLC'])
                 self.assertTrue(metadata['categories'])
                 self.assertNotIn('allowed-tools', metadata)
-                self.assertEqual(metadata['tools'], ['sql_execute'] if path == NATIVE_SKILL else [])
+                expected_tools = {
+                    'setup-supaflow-native-app': ['sql_execute'],
+                    'build-supaflow-connector': ['bash', 'read', 'write', 'edit'],
+                    'manage-supaflow-agent': ['bash'],
+                }
+                self.assertEqual(metadata['tools'], expected_tools.get(metadata['name'], []))
 
     def test_onboarding_does_not_reference_files_outside_its_skill_directory(self):
         body = self.files['skills/setup/SKILL.md'].decode().split('---\n', 2)[2]
