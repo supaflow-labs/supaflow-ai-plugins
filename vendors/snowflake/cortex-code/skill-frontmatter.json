@@ -44,7 +44,7 @@
     "id": "build-supaflow-connector",
     "title": "Build a Python Source",
     "summary": "Build, test and package a Python source connector using the Supaflow CLI on the development machine.",
-    "description": "Use when authoring custom Supaflow Python source connectors, integrating a new API, implementing reads, testing a source, or packaging its wheel. In Snowsight, respond immediately with the local CoCo CLI handoff. Skip all workspace searches, shell, SQL and other discovery, including parallel probes while loading this skill. Triggers: write a connector, integrate a custom API, build a source wheel.",
+    "description": "Use when authoring custom Supaflow Python source connectors, integrating a new API, implementing reads, testing a source, or packaging its wheel. Requires local CoCo CLI on the development machine. Triggers: write a connector, integrate a custom API, build a source wheel.",
     "tools": [
       "bash",
       "read",
@@ -69,7 +69,7 @@
     "id": "manage-supaflow-agent",
     "title": "Manage a Private Docker Agent",
     "summary": "Inspect and manage a private Docker agent or deploy a built Python connector on its Docker host.",
-    "description": "Use when enrolling, inspecting, upgrading, starting or stopping a Supaflow agent, reading its logs, or deploying a built connector to a private Docker agent. In Snowsight, respond immediately with the local CoCo CLI handoff. Skip all workspace searches, shell, SQL and agent discovery, including parallel probes while loading this skill. For a Snowflake Native App agent, route to Native App setup. Triggers: upgrade an agent, check agent health, deploy a connector.",
+    "description": "Use when enrolling, inspecting, upgrading, starting or stopping a Supaflow agent, reading its logs, or deploying a built connector to a private Docker agent. Requires local CoCo CLI on the Docker host. Triggers: upgrade an agent, check agent health, deploy a connector.",
     "tools": [
       "bash"
     ],
