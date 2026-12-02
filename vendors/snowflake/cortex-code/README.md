@@ -23,6 +23,16 @@ your workspace. Connecting this plugin
 alone does not deploy a native agent or select where pipelines execute. The
 plugin also works with your other configured Supaflow execution environments.
 
+## Develop a Python connector with local CoCo CLI
+
+Use `build-supaflow-connector` to scaffold, test, and build a Python source on the
+development machine. Use `manage-supaflow-agent` with the Supaflow CLI and Docker
+on the agent host to deploy the built artifact to a private Docker agent.
+Building and reading a wheel locally does not require an agent.
+Snowsight and cloud sessions provide instructions for the local CLI and can
+continue hosted pipeline operations. For Snowflake Native App setup use the SQL
+workflow above. Custom wheel deployment to SPCS has no supported path here.
+
 ## Getting started
 
 Getting started: create a Supaflow account or sign in, install the plugin, and

@@ -1,0 +1,89 @@
+{
+  "setup": {
+    "name": "setup",
+    "id": "setup",
+    "title": "Connect Supaflow",
+    "summary": "Connect a Supaflow account, select a workspace, and inspect existing connections without changing resources.",
+    "description": "Use when connecting or reconnecting the hosted Supaflow plugin, selecting a workspace, or checking onboarding readiness. Verifies identity and lists existing connections read-only. Does not create pipelines, install Native Apps, or manage local agents. Triggers: connect Supaflow, reconnect Supaflow, choose workspace, Supaflow onboarding, check connections.",
+    "tools": [],
+    "prompt": "Connect to Supaflow, show my workspaces, and let me choose one. Keep setup read-only.",
+    "language": "en",
+    "status": "Published",
+    "author": "Supaflow LLC",
+    "authors": [
+      "Supaflow LLC"
+    ],
+    "type": "community",
+    "categories": [
+      "Data Engineering",
+      "ETL"
+    ]
+  },
+  "using-supaflow": {
+    "name": "using-supaflow",
+    "id": "using-supaflow",
+    "title": "Operate Supaflow Pipelines",
+    "summary": "Prepare, run, monitor, and troubleshoot ETL pipelines and dbt Core workflows through hosted Supaflow MCP tools.",
+    "description": "Use when preparing, running, monitoring, scheduling, or troubleshooting Supaflow ETL pipelines and dbt Core workflows. Uses the connected hosted Supaflow MCP server and the selected workspace. Does not administer local agents or install Native Apps. Triggers: Supaflow pipeline, Salesforce to Snowflake, dbt Core workflow, monitor ETL job, schedule pipeline, troubleshoot sync.",
+    "tools": [],
+    "prompt": "Plan a Salesforce-to-Snowflake pipeline for Accounts, then ask me before creating it.",
+    "language": "en",
+    "status": "Published",
+    "author": "Supaflow LLC",
+    "authors": [
+      "Supaflow LLC"
+    ],
+    "type": "community",
+    "categories": [
+      "Data Engineering",
+      "ETL"
+    ]
+  },
+  "build-supaflow-connector": {
+    "name": "build-supaflow-connector",
+    "id": "build-supaflow-connector",
+    "title": "Build a Python Source",
+    "summary": "Build, test and package a Python source connector using the Supaflow CLI on the development machine.",
+    "description": "Use when authoring custom Supaflow Python source connectors, integrating a new API, implementing reads, testing a source, or packaging its wheel. In Snowsight, respond immediately with the local CoCo CLI handoff. Skip all workspace searches, shell, SQL and other discovery, including parallel probes while loading this skill. Triggers: write a connector, integrate a custom API, build a source wheel.",
+    "tools": [
+      "bash",
+      "read",
+      "write",
+      "edit"
+    ],
+    "prompt": "Build and test an Orders Python source on this machine.",
+    "language": "en",
+    "status": "Published",
+    "author": "Supaflow LLC",
+    "authors": [
+      "Supaflow LLC"
+    ],
+    "type": "community",
+    "categories": [
+      "Data Engineering",
+      "ETL"
+    ]
+  },
+  "manage-supaflow-agent": {
+    "name": "manage-supaflow-agent",
+    "id": "manage-supaflow-agent",
+    "title": "Manage a Private Docker Agent",
+    "summary": "Inspect and manage a private Docker agent or deploy a built Python connector on its Docker host.",
+    "description": "Use when enrolling, inspecting, upgrading, starting or stopping a Supaflow agent, reading its logs, or deploying a built connector to a private Docker agent. In Snowsight, respond immediately with the local CoCo CLI handoff. Skip all workspace searches, shell, SQL and agent discovery, including parallel probes while loading this skill. For a Snowflake Native App agent, route to Native App setup. Triggers: upgrade an agent, check agent health, deploy a connector.",
+    "tools": [
+      "bash"
+    ],
+    "prompt": "Inspect my private Docker agent and report readiness.",
+    "language": "en",
+    "status": "Published",
+    "author": "Supaflow LLC",
+    "authors": [
+      "Supaflow LLC"
+    ],
+    "type": "community",
+    "categories": [
+      "Data Engineering",
+      "ETL"
+    ]
+  }
+}

@@ -64,15 +64,15 @@ The CoCo builder itself uses only the standard library. From the repository root
 python -m unittest discover -s scripts -p 'test_*.py'
 python scripts/validate.py
 python scripts/build_cortex_submission.py --draft
-cortex plugin validate dist/supaflow-cortex-0.1.0-draft
+cortex plugin validate dist/supaflow-cortex-0.2.0-draft
 ```
 
 Once the dedicated public client is registered and configured, build into a new
 output location using `--client-id '<REGISTERED_PUBLIC_CLIENT_ID>'` without
 `--draft`. Never supply a secret. Existing artifacts are intentionally not
-overwritten. Inspect the extracted package and ZIP; only the eleven reviewed
+overwritten. Inspect the extracted package and ZIP; only the thirteen reviewed
 files belong in either. Validate that exact extracted release with CoCo.
-The third skill, `setup-supaflow-native-app`, must come from the CoCo provider
+The SQL skill, `setup-supaflow-native-app`, must come from the CoCo provider
 source. Shared ChatGPT/Claude skills remain unchanged. Test Native App setup
 separately from hosted MCP using the bounded checks in [DEV-TESTING.md](DEV-TESTING.md).
 
@@ -139,6 +139,7 @@ Suggested PR title: `feat(supaflow): add hosted data pipeline plugin`
 
 Suggested body: Adds Supaflow's hosted MCP plugin for Cortex Code. Users connect
 through browser OAuth, select a workspace, and operate pipelines with reviewed
-object scope. The package reuses the existing hosted runtime and does not install
-executables or expose local-agent controls. Attach actual validation and live
+object scope. The package also guides Python source development and private Docker
+agent operations in local CoCo CLI on the intended host. Snowsight uses hosted
+MCP and the separate SQL Native App workflow. Attach actual validation and live
 OAuth results here before submission; do not substitute planned tests.
