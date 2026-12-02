@@ -32,7 +32,7 @@ experimental Cortex Agent integration remains separate.
 
 ## Packaging CLI guidance alongside MCP
 
-OpenAI ships one plugin with the hosted app, setup and pipeline skills, and a standalone Python source connector skill. All three skills are discoverable. The connector skill checks local execution and CLI availability before creating files. Hosted operations use the app independently. The optional Supaflow Code edition provides the separate CLI-backed stdio server.
+OpenAI ships one plugin with the hosted app, setup and pipeline skills, and CLI skills for standalone Python source authoring and private agent management. All four skills are discoverable. Agent management additionally requires Docker access on the intended agent host. The connector skill checks local execution and CLI availability before creating files. Hosted operations use the app independently. The optional Supaflow Code edition provides the separate CLI-backed stdio server.
 
 | Client | Package behavior |
 | --- | --- |
