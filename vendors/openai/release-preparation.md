@@ -1,5 +1,9 @@
 # Supaflow public skills update
 
+## Version 1.3.2 review
+
+Both CLI skills match [shared skills commit 490fa7132b186642ad2e2429a19bed9f4769304e](https://github.com/supaflow-labs/supaflow-connector-dev-skills/commit/490fa7132b186642ad2e2429a19bed9f4769304e) byte for byte. Release verification includes a fresh scaffold with the released CLI and SDK default and trials of the exact provider archive.
+
 Release handoff prepared October 14, 2026. Revalidate before use; retire after publication or November 14, 2026, whichever comes first.
 
 ## Change for review

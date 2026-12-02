@@ -29,7 +29,9 @@ class SubmissionBundleTests(unittest.TestCase):
                 self.assertEqual([p for p in files if p.startswith("skills/build-supaflow-connector/")],
                                  ["skills/build-supaflow-connector/SKILL.md"])
                 self.assertIn(b"../build-supaflow-connector/SKILL.md", files["skills/using-supaflow/SKILL.md"])
-                self.assertEqual(validate_bundle(files)["version"], "1.2.0")
+                self.assertIn(b"../manage-supaflow-agent/SKILL.md", files["skills/using-supaflow/SKILL.md"])
+                self.assertIn("skills/manage-supaflow-agent/SKILL.md", files)
+                self.assertEqual(validate_bundle(files)["version"], "1.3.2")
 
     def test_onboarding_reference_resolves_to_a_packaged_skill(self):
         manifest = validate_bundle(self.files)
@@ -81,6 +83,11 @@ class SubmissionBundleTests(unittest.TestCase):
         self.files = source_files()
         self.files["skills/build-supaflow-connector/references/CONNECTOR_DOCS_MARKETING.md"] = b"internal"
         with self.assertRaises(ValueError):
+            validate_bundle(self.files)
+
+    def test_agent_skill_edits_require_a_new_pin(self):
+        self.files["skills/manage-supaflow-agent/SKILL.md"] += b"extra instructions"
+        with self.assertRaisesRegex(ValueError, "digest"):
             validate_bundle(self.files)
 
     def test_private_app_binding_is_excluded(self):
