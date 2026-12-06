@@ -404,6 +404,19 @@ function content(result) {
   return result?.structuredContent || {};
 }
 
+export function checkToolScopes(tool, clientType) {
+  const required = tool.annotations?.readOnlyHint === true ? 'supaflow:read' : 'supaflow:write';
+  const schemes = [tool._meta?.securitySchemes];
+  // Inspector's SDK removes non-standard top-level Tool properties during decoding.
+  if (clientType !== 'inspector' || tool.securitySchemes !== undefined) schemes.push(tool.securitySchemes);
+  for (const entries of schemes) {
+    const oauth = entries?.find(entry => entry.type === 'oauth2');
+    if (!oauth?.scopes?.includes('user:org:read') || !oauth.scopes.includes(required)) {
+      throw new Error(`${tool.name} is missing its ${required} OAuth security scheme`);
+    }
+  }
+}
+
 export function assertKeylessDefault(result, toolName) {
   assertKeylessPolicy(content(result).config, 'UUID', toolName);
 }
@@ -702,7 +715,8 @@ export async function runLiveParity(
     const workspaces = content(await client.callTool('workspaces_list', {})).workspaces || [];
     if (workspaces.length === 0) throw new Error('No accessible workspace is available');
     const preferredWorkspace = process.env.SUPAFLOW_E2E_WORKSPACE_ID?.trim();
-    const workspace = workspaces.find((item) => item.id === preferredWorkspace) || workspaces[0];
+    const workspace = preferredWorkspace ? workspaces.find((item) => item.id === preferredWorkspace) : workspaces[0];
+    if (!workspace) throw new Error('The selected E2E workspace is unavailable');
     const workspaceId = workspace.id;
     cleanup.workspaceId = workspaceId;
     if (!auth.authenticated) throw new Error('auth_status did not confirm authentication');
@@ -752,27 +766,69 @@ export async function runLiveParity(
     const suffix = `${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
     const pipelinePrefix = `mcp_e2e_${suffix}`;
     const datasourceName = `MCP E2E Source ${suffix}`;
-    const createdDatasource = content(
-      await client.callTool('datasources_create', {
+    const apiName = `mcp_e2e_source_${suffix}`;
+    let created;
+    try {
+      created = content(await client.callTool('datasources_create', {
         ...base,
         name: datasourceName,
-        api_name: `mcp_e2e_source_${suffix}`,
+        api_name: apiName,
         description: 'Temporary hosted MCP parity test datasource',
         copy_from_identifier: sourceDatasourceId,
-        test_connection: false,
-      }),
-    ).datasource;
+      }));
+    } catch (error) {
+      // Save can succeed before enqueue fails. Look up this run's unique name for cleanup.
+      const lookup = await client.callTool('datasources_get', { ...base, identifier: apiName }, { quiet: true, allowError: true });
+      const id = content(lookup).datasource?.id;
+      if (id) {
+        cleanup.datasourceId = id;
+        createdFixtures.datasourceIds.add(id);
+      } else if (!lookup.content?.some(item => item.text === `Datasource "${apiName}" was not found in the selected workspace`)) {
+        throw new Error(`Could not verify whether fixture ${apiName} was saved`, { cause: error });
+      }
+      throw error;
+    }
+    const createdDatasource = created.datasource;
     cleanup.datasourceId = createdDatasource.id;
     createdFixtures.datasourceIds.add(createdDatasource.id);
-    await client.callTool('datasources_get', { ...base, identifier: createdDatasource.id });
-    await client.callTool('datasources_edit', {
-      ...base,
-      identifier: createdDatasource.id,
-      name: `${datasourceName} Edited`,
-      description: 'Temporary hosted MCP parity test datasource (edited)',
-    });
-    await client.callTool('datasources_disable', { ...base, identifier: createdDatasource.id });
-    await client.callTool('datasources_enable', { ...base, identifier: createdDatasource.id });
+    if (!created.test_job_id) throw new Error('Saved datasource has no connection test job');
+    activeJobs.add(created.test_job_id);
+    if (createdDatasource.state !== 'draft') throw new Error('Source was not saved as draft');
+    await pollJob(client, workspaceId, created.test_job_id, { timeoutMs: jobTimeoutMs });
+    activeJobs.delete(created.test_job_id);
+
+    const dsArgs = { ...base, identifier: createdDatasource.id };
+    let activationRefresh;
+    for (let offset = 0; !activationRefresh; offset += 200) {
+      const { jobs } = content(await client.callTool('jobs_list', {
+        ...base, type: 'datasource_schema_refresh', limit: 200, offset,
+      }));
+      activationRefresh = jobs.find(job => job.referenceId === createdDatasource.id);
+      if (jobs.length < 200) break;
+    }
+    if (!activationRefresh) throw new Error('Saved source test did not enqueue schema discovery');
+    activeJobs.add(activationRefresh.id);
+    await pollJob(client, workspaceId, activationRefresh.id, { timeoutMs: jobTimeoutMs });
+    activeJobs.delete(activationRefresh.id);
+    const activated = content(await client.callTool('datasources_get', dsArgs)).datasource;
+    if (activated.state !== 'active') throw new Error('Source did not activate after discovery');
+
+    const testedEdit = content(await client.callTool('datasources_edit', { ...dsArgs, name: `${datasourceName} Edited` }));
+    if (!testedEdit.test_job_id || testedEdit.datasource.state !== 'active') throw new Error('Active edit did not return a tested save');
+    const preview = content(await client.callTool('jobs_status', { ...base, id: testedEdit.test_job_id })).job;
+    if (!SUCCESS_JOB_STATES.has(preview.status)) throw new Error('Active edit was saved before its test passed');
+    await client.callTool('datasources_disable', dsArgs);
+    const disabledName = `${datasourceName} Disabled Edit`;
+    const disabledEdit = content(await client.callTool('datasources_edit', { ...dsArgs, name: disabledName }));
+    if (disabledEdit.test_job_id !== null) throw new Error('Disabled edit returned a test job');
+    const disabledTest = await client.callTool('datasources_test', dsArgs, { allowError: true, quiet: true });
+    if (!disabledTest.isError || !disabledTest.content?.some(item => item.type === 'text' && item.text.includes('Connection testing is unavailable for disabled or deleted datasources'))) {
+      throw new Error('Expected disabled datasource test to be rejected for its state');
+    }
+    const saved = content(await client.callTool('datasources_get', dsArgs)).datasource;
+    if (saved.name !== disabledName || saved.state !== 'inactive') throw new Error('Disabled edit was not saved in place');
+    console.log('PASS saved_source_activation_and_edit_states');
+    await client.callTool('datasources_enable', dsArgs);
 
     const testJobId = content(
       await client.callTool('datasources_test', { ...base, identifier: createdDatasource.id }),
@@ -1322,22 +1378,7 @@ async function main() {
     if (actualNames.some((name) => name.startsWith('agent_'))) {
       throw new Error('Hosted MCP advertised a forbidden local-agent tool');
     }
-    for (const tool of toolList.tools || []) {
-      const expectedAccessScope =
-        tool.annotations?.readOnlyHint === true ? 'supaflow:read' : 'supaflow:write';
-      for (const schemes of [tool.securitySchemes, tool._meta?.securitySchemes]) {
-        const oauth = schemes?.find((scheme) => scheme.type === 'oauth2');
-        if (
-          !oauth ||
-          !oauth.scopes?.includes('user:org:read') ||
-          !oauth.scopes?.includes(expectedAccessScope)
-        ) {
-          throw new Error(
-            `${tool.name} is missing its ${expectedAccessScope} OAuth security scheme`,
-          );
-        }
-      }
-    }
+    for (const tool of toolList.tools || []) checkToolScopes(tool, testClient);
     console.log(`PASS tools/list count=${actualNames.length}`);
     if (oauthOnly) {
       console.log('PASS oauth_only_no_resource_mutations');

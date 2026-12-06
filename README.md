@@ -67,24 +67,10 @@ installation, reviewer OAuth setup, fixture selection, the full lifecycle suite,
 and sanitized coverage reports. Both Inspector and the direct OAuth client use
 the same lifecycle and cleanup code.
 
-### Test OAuth without Snowflake compute
+### Test the local hosted MCP endpoint
 
-Use a registered public development OAuth client with the loopback redirect
-below. Run against the existing local Supaflow app:
-
-```bash
-SUPAFLOW_OAUTH_CLIENT_ID='<PUBLIC_DEV_CLIENT_ID>' \
-SUPAFLOW_OAUTH_REDIRECT_URI='http://127.0.0.1:8765/callback' \
-SUPAFLOW_MCP_URL='http://localhost:3000/mcp' \
-SUPAFLOW_OAUTH_ONLY=true \
-node scripts/test-hosted-mcp-oauth.mjs
-```
-
-Open the printed authorization URL and sign in with a development account.
-This mode checks PKCE authorization, resource-bound token claims, refresh, and
-authenticated tool discovery, then exits before any data operations. Tokens
-remain in process memory. It does not start Streamlit or Snowflake compute and
-does not prove Snowflake's own OAuth client or native-agent enrollment.
+Use the [DEV hosted MCP test README](docs/dev-hosted-mcp/README.md) for the
+registered Clerk client, loopback callback, and read-only OAuth smoke command.
 
 ## Install in Codex
 
