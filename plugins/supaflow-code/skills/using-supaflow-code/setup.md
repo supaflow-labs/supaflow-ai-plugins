@@ -1,5 +1,7 @@
 # Local setup gate
 
+For CLI syntax questions, run the installed command with `--help`. Check `supaflow --help` for global flags such as `--json`. Offline help needs no login, selected workspace, or Docker. Use the following checks when accessing Supaflow resources or operating an agent.
+
 1. Confirm a local Codex execution environment on the user's intended machine. A hosted OAuth connection or browser session is not proof of local readiness. Respect sandbox and repository access rules; do not start/restart user-managed services as setup convenience.
 2. Check `node --version` (18+) and `supaflow --version` (0.8.0+). If missing/outdated, explain the prerequisite and offer `npm install -g @getsupaflow/cli`; execute installation only after explicit approval. Never install or upgrade Node automatically.
 3. The package's read-only helper can run as `node <plugin-root>/scripts/check-setup.mjs`; resolve the installed plugin root rather than assuming the current directory is the package. Add `--agent` only for an agent request. It prints sanitized readiness flags, never auth payloads, IDs, or command stderr. Failure means resolve that gate before operations, not bypass it. It does not install, log in, select a workspace, start Docker, or validate stored credentials remotely.
@@ -8,7 +10,7 @@
 6. Before an agent operation, check Docker client/daemon availability without starting either. If inaccessible, ask the user to resolve it. Require the exact local capability, especially `agent_upgrade` or `jobs_cancel`. An older already-running MCP process may not expose newly installed CLI features: explain that a fresh local session may be needed; do not restart services automatically.
 7. Resume only after the relevant checks pass. For coexistence with an old manual `supaflow-local` registration, have the user choose which registration to keep; never silently delete one, import hosted credentials, or change global approval settings.
 
-No hook is required: these checks apply whenever the entry or domain skills are used, even when the host did not run setup automatically.
+No hook is required: these checks apply to resource and agent operations, even when the host did not run setup automatically.
 
 
 ## Authentication choices and compatibility
