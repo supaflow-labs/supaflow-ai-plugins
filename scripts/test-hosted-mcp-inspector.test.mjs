@@ -7,10 +7,23 @@ import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { createInspectorClient } from './hosted-mcp-inspector-client.mjs';
-import { McpRetryableError, runLiveParity } from './test-hosted-mcp-oauth.mjs';
+import { checkToolScopes, McpRetryableError, runLiveParity } from './test-hosted-mcp-oauth.mjs';
 
 const result = { content: [{ type: 'text', text: 'private response' }], structuredContent: { private: 'private response' } };
 const options = { clientId: 'public-test-client', binary: '/test/inspector' };
+
+test('validates Inspector SDK scope metadata and both copies on the direct wire response', () => {
+  const schemes = [{ type: 'oauth2', scopes: ['user:org:read', 'supaflow:write'] }];
+  const tool = { name: 'datasources_edit', _meta: { securitySchemes: schemes } };
+  checkToolScopes(tool, 'inspector');
+  assert.throws(() => checkToolScopes(tool, 'direct'), /missing/);
+  checkToolScopes({ ...tool, securitySchemes: schemes }, 'direct');
+  for (const type of ['inspector', 'direct']) {
+    assert.throws(() => checkToolScopes({ ...tool, securitySchemes: [] }, type), /missing/);
+    assert.throws(() => checkToolScopes({ ...tool, _meta: {}, securitySchemes: schemes }, type), /missing/);
+    assert.throws(() => checkToolScopes({ ...tool, annotations: { readOnlyHint: true } }, type), /supaflow:read/);
+  }
+});
 
 test('uses Inspector argv without a shell and requires preauthenticated OAuth', async () => {
   const client = createInspectorClient('https://app.test/mcp', { ...options,

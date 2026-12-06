@@ -5,6 +5,8 @@ list is `contracts/hosted-tools.json`; the suite currently covers 47 hosted tool
 Inspector and the direct OAuth runner share `scripts/test-hosted-mcp-oauth.mjs`,
 including catalog reset recovery, job polling, cancellation, and cleanup.
 
+For the direct runner against localhost, use the [DEV client and callback](dev-hosted-mcp/README.md).
+
 ## Local regression checks
 
 These tests need no credentials, running app, database, or destination compute:
@@ -81,7 +83,9 @@ SUPAFLOW_MCP_TEST_CLIENT=inspector SUPAFLOW_OAUTH_ONLY=true \
   node scripts/test-hosted-mcp-oauth.mjs
 ```
 
-This checks the catalog and OAuth scope metadata; it does not execute all tools.
+This checks the catalog and each tool's advertised OAuth scopes. Inspector
+retains the scopes in `_meta.securitySchemes`. The direct runner also requires
+the top-level copy in the wire response.
 Its coverage report correctly remains incomplete.
 
 ## Full lifecycle run
@@ -116,6 +120,16 @@ uses a unique `mcp_e2e_*` destination prefix. It tests connection/catalog refres
 both pipeline creation paths, schema edits, enable/disable, catalog reset with
 selection restoration, live sync, cancellation, schedule execution/history, and
 deletion. Source data is read; existing pipelines and schedules are not edited.
+
+### Saved datasource coverage
+
+The suite creates a disposable source and checks that the response contains a
+draft and a test job. It waits for that job and the automatically queued schema
+refresh to succeed, then reads the source back as active. Renaming the active
+source must return a successful preview test. After disabling the source, a
+rename must persist with a null test job ID, and an explicit connection test
+must report that the datasource is disabled. The suite reads the saved name
+and inactive state before enabling and testing the same datasource again.
 
 ### Keyless policy coverage
 

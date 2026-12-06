@@ -56,12 +56,14 @@ test('shared lifecycle exercises both policies and cleans up even if validation 
   process.env.SUPAFLOW_E2E_DESTINATION_WRITES_ACK = 'I_ACCEPT_TEST_DESTINATION_WRITES';
   process.env.SUPAFLOW_E2E_WORKSPACE_ID = 'workspace';
   try {
-    for (const acceptInvalid of [false, true]) {
+    for (const scenario of ['success', 'invalid-policy-accepted', 'enqueue-failed']) {
       const calls = [];
       const pipelines = new Map();
       const jobs = [];
       let nextId = 0;
       let datasource = false;
+      let datasourceState = 'draft';
+      let datasourceName;
       let project = false;
       let schedule = false;
       const objects = ['public.orders', 'public.events'].map(fully_qualified_name => ({ fully_qualified_name, selected: true }));
@@ -75,7 +77,7 @@ test('shared lifecycle exercises both policies and cleans up even if validation 
             const patch = args.config ?? args.config_patch ?? {};
             const policy = patch.keyless_object_handling;
             const invalid = policy !== undefined && policy !== null && !['UUID', 'ROW_HASH'].includes(policy);
-            if (invalid && !acceptInvalid) return { isError: true,
+            if (invalid && scenario !== 'invalid-policy-accepted') return { isError: true,
               content: [{ type: 'text', text: `Supaflow could not complete ${name}` }],
             };
             if (name === 'pipelines_edit') {
@@ -93,15 +95,32 @@ test('shared lifecycle exercises both policies and cleans up even if validation 
             case 'auth_status': return result({ authenticated: true });
             case 'workspaces_list': return result({ workspaces: [{ id: 'workspace' }] });
             case 'projects_list': return result({ projects: project ? [{ id: 'created-project' }, { id: 'destination', destinationDatasourceId: 'snowflake', destinationConnectorName: 'Snowflake' }] : [{ id: 'destination', destinationDatasourceId: 'snowflake', destinationConnectorName: 'Snowflake' }] });
-            case 'datasources_get': return result({ datasource: { id: args.identifier, connectorType: 'MYSQL' } });
-            case 'datasources_create': datasource = true; return result({ datasource: { id: 'created-source' } });
+            case 'datasources_get': return result({ datasource: { id: datasource ? 'created-source' : args.identifier, connectorType: 'MYSQL', state: datasourceState, name: datasourceName } });
+            case 'datasources_create':
+              assert.equal(Object.hasOwn(args, 'test_connection'), false);
+              datasource = true;
+              if (scenario === 'enqueue-failed') throw new Error('Could not queue saved test');
+              return result({ datasource: { id: 'created-source', state: 'draft' }, test_job_id: 'saved-test' });
+            case 'datasources_disable': datasourceState = 'inactive'; break;
+            case 'datasources_enable': datasourceState = 'active'; break;
+            case 'datasources_edit':
+              datasourceName = args.name;
+              return result({ datasource: { state: datasourceState }, test_job_id: datasourceState === 'inactive' ? null : 'preview-test' });
             case 'projects_create': project = true; return result({ project: { id: 'created-project' } });
-            case 'datasources_test': case 'datasources_refresh': case 'datasources_reset_catalog': return result({ job_id: `source-job-${++nextId}` });
-            case 'jobs_status': return result({ job: { status: 'completed' } });
+            case 'datasources_test':
+              if (datasourceState === 'inactive') return { isError: true, content: [{ type: 'text', text: 'Connection testing is unavailable for disabled or deleted datasources' }] };
+              return result({ job_id: `source-job-${++nextId}` });
+            case 'datasources_refresh': case 'datasources_reset_catalog': return result({ job_id: `source-job-${++nextId}` });
+            case 'jobs_status':
+              if (args.id === 'saved-test') datasourceState = 'provisioning';
+              if (args.id === 'activation-refresh') datasourceState = 'active';
+              return result({ job: { status: 'completed' } });
             case 'datasources_catalog_reset_status': return result({ catalog_reset: { catalog_state: 'completed', maintenance_active: false } });
             case 'datasources_catalog': case 'pipelines_schema_list': return result({ objects });
             case 'pipelines_init': case 'pipelines_prepare_create': return result({ plan_id: 'plan', config: { keyless_object_handling: 'UUID' } });
-            case 'jobs_list': return result({ jobs: jobs.filter(job => !args.pipeline_id || job.pipelineId === args.pipeline_id) });
+            case 'jobs_list':
+              if (args.type === 'datasource_schema_refresh' && datasourceState === 'provisioning') return result({ jobs: [{ id: 'activation-refresh', referenceId: 'created-source' }] });
+              return result({ jobs: jobs.filter(job => !args.pipeline_id || job.pipelineId === args.pipeline_id) });
             case 'pipelines_sync': {
               const job = { id: `job-${++nextId}`, pipelineId: args.identifier, policy: pipelines.get(args.identifier).keyless_object_handling };
               jobs.push(job);
@@ -112,7 +131,7 @@ test('shared lifecycle exercises both policies and cleans up even if validation 
             case 'schedules_delete': schedule = false; break;
             case 'pipelines_delete': pipelines.delete(args.identifier); break;
             case 'projects_delete': project = false; break;
-            case 'datasources_delete': datasource = false; break;
+            case 'datasources_delete': assert.equal(args.identifier, 'created-source'); datasource = false; break;
             case 'pipelines_list': return result({ pipelines: [...pipelines.keys()].map(id => ({ id })) });
             case 'datasources_list': return result({ datasources: datasource ? [{ id: 'created-source' }] : [] });
             case 'schedules_list': return result({ schedules: schedule ? [{ id: 'created-schedule' }] : [] });
@@ -121,7 +140,9 @@ test('shared lifecycle exercises both policies and cleans up even if validation 
         },
       };
       const run = runLiveParity(client, { tools: [] }, 1_000, 'source', 'destination', objects.map(object => object.fully_qualified_name));
-      if (acceptInvalid) {
+      if (scenario === 'enqueue-failed') {
+        await assert.rejects(run, /Could not queue saved test/);
+      } else if (scenario === 'invalid-policy-accepted') {
         await assert.rejects(run, /did not reject/);
       } else {
         await run;
