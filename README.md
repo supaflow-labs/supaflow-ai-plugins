@@ -43,6 +43,8 @@ The Supaflow agent is always local or customer-hosted. This repository does not 
 
 ## Validate
 
+Use the [offline skill trials](docs/skill-behavior-tests.md) to check the decisions an agent makes with a changed skill.
+
 Run the repository validator:
 
 ```bash

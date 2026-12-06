@@ -5,7 +5,7 @@ description: Use Supaflow in local Codex with the CLI and its stdio MCP server f
 
 # Supaflow Code
 
-Read [the setup gate](setup.md) before local operations. This GitHub-installed edition requires a local Codex executor on the machine with the CLI. In browser chat or cloud execution, use the hosted Supaflow edition instead. Do not install executables into a remote sandbox and claim they manage the user's machine.
+Use local CLI `--help` directly for syntax questions. Read [the setup gate](setup.md) before accessing Supaflow resources or operating an agent. This GitHub-installed edition requires a local Codex executor on the machine with the CLI. In browser chat or cloud execution, use the hosted Supaflow edition instead. Do not install executables into a remote sandbox and claim they manage the user's machine.
 
 Browser OAuth with PKCE is the default interactive CLI login; API keys remain optional for headless use. Local MCP shares the CLI login, not the hosted connector grant.
 
