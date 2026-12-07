@@ -45,6 +45,13 @@
 - Run `node --test scripts/test-hosted-mcp-inspector.test.mjs scripts/test-hosted-mcp-resilience.test.mjs` when changing the Inspector adapter or shared lifecycle. Live runs require an explicitly selected account, endpoint, disposable fixtures, and mutation/destination-write opt-ins.
 - Keep Inspector OAuth storage outside the repository. Coverage reports must contain tool names and outcomes only, never credentials, fixture configuration, or raw responses.
 
+### Running the dbt harness
+
+- **Offline.** From this repository root, run `node --test scripts/test-dbt-harness.test.mjs scripts/test-hosted-mcp-inspector.test.mjs scripts/test-hosted-mcp-resilience.test.mjs`.
+- **Inspector smoke test.** Follow [Inspector setup and authentication](docs/hosted-mcp-testing.md#inspector-setup-and-authentication) for the selected DEV endpoint and client. With that environment and stored login, run `SUPAFLOW_MCP_TEST_CLIENT=inspector SUPAFLOW_OAUTH_ONLY=true node scripts/test-hosted-mcp-oauth.mjs`. This verifies the advertised tool catalog. For a Vercel-protected preview, the harness also needs Vercel automation access for the preview origin. A redirect to Vercel sign-in means the request has yet to reach Supaflow.
+- **Cross-transport polling.** With Inspector authenticated, set `SUPAFLOW_APP_URL` and `SUPAFLOW_MCP_URL` to the same app and its MCP endpoint, `SUPAFLOW_E2E_WORKSPACE_ID` to the test workspace, and `SUPAFLOW_E2E_POLL_JOB_ID` to an existing job there. Run `node --test scripts/test-job-polling-contract.test.mjs` to compare CLI, stdio, and hosted polling responses. The test skips when the job ID is absent.
+- **Full SQL Server lifecycle.** Configure the fixture and write opt-ins in the [dbt runbook](docs/hosted-mcp-testing.md#sql-server-dbt-lifecycle). Run `node scripts/test-local-dbt-sdlc.mjs cli`, then `node scripts/test-local-dbt-sdlc.mjs stdio`, then `SUPAFLOW_MCP_TEST_CLIENT=inspector SUPAFLOW_DBT_SDLC=true node scripts/test-hosted-mcp-oauth.mjs`. Use a fresh namespace per run and clear smoke-only or list-only flags before the hosted run. For Git authoring, use a fresh disposable branch per transport and supply the authorized linked account to test commit, push, and pull. Report which transports and optional Git operations actually ran.
+
 ## Main branch enforcement
 
 - The main-branch protection rollout requires PRs, resolved conversations, merge commits, `PR checks` and `Codex review / main`, with no bypass actors. Verify live rule activation and successful current-head evidence before claiming enforcement.
