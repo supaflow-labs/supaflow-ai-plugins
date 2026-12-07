@@ -87,7 +87,9 @@ def validate_bundle(files: dict[str, bytes]) -> dict:
         "mcpServers": {"supaflow": {"type": "streamable-http", "url": MCP_URL}},
     }:
         raise ValueError("Reuse the single production MCP endpoint without OAuth overrides")
-    tools = set(json.loads((ROOT / "contracts" / "hosted-tools.json").read_text())["tools"])
+    contract = json.loads((ROOT / "contracts" / "hosted-tools.json").read_text())
+    tools = set(contract["tools"])
+    dbt_inputs = {field for fields in contract["dbtRequiredFields"].values() for field in fields}
     for name in REQUIRED_SKILLS:
         skill = files[f"skills/{name}/SKILL.md"].decode("utf-8")
         if len(files[f"skills/{name}/SKILL.md"]) > 1024 * 1024 or not skill.startswith("---\n"):
@@ -101,7 +103,7 @@ def validate_bundle(files: dict[str, bytes]) -> dict:
         if name in LOCAL_SKILLS:
             continue  # Local CLI and SDK identifiers are outside the hosted MCP contract.
         for tool in re.findall(r"`([a-z]+_[a-z_]+)`", parts[2]):
-            if tool not in tools and tool not in {"workspace_id", "organization_id", "pipeline_id", "after_id", "has_more", "with_fields", "retry_after_ms", "maintenance_active", "full_resync", "reset_target", "copy_from_identifier", "completed_with_warning", "timed_out"}:
+            if tool not in tools and tool not in dbt_inputs and tool not in {"init_job_id", "selection_required", "test_job_id", "confirm_schema_reuse", "workspace_id", "organization_id", "pipeline_id", "after_id", "has_more", "with_fields", "retry_after_ms", "maintenance_active", "full_resync", "reset_target", "copy_from_identifier", "completed_with_warning", "timed_out"}:
                 raise ValueError(f"Skill references an unknown hosted tool: {tool}")
     return manifest
 

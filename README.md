@@ -93,7 +93,7 @@ codex plugin marketplace add https://github.com/supaflow-labs/supaflow-ai-plugin
 codex plugin add supaflow-code@supaflow
 ```
 
-Use a local Codex session with Node.js 18+, Supaflow CLI 0.5.0+, CLI authentication, and a selected workspace. Docker is needed only for agent operations. Follow [the Code package setup](plugins/supaflow-code/README.md). No Claude-specific hooks, slash commands, or tool preapprovals are carried over. Both editions can coexist, but their accounts and execution contracts are separate. Do not add a duplicate manual `supaflow-local` registration. Code is GitHub-only; do not include it in the hosted public submission ZIP or imply browser/cloud support.
+Use a local Codex session with Node.js 18+, Supaflow CLI 0.10.0+, CLI authentication, and a selected workspace. Docker is needed only for agent operations. Follow [the Code package setup](plugins/supaflow-code/README.md). No Claude-specific hooks, slash commands, or tool preapprovals are carried over. Both editions can coexist, but their accounts and execution contracts are separate. Do not add a duplicate manual `supaflow-local` registration. Code is GitHub-only; do not include it in the hosted public submission ZIP or imply browser/cloud support.
 
 The checked-in OpenAI package contains no loopback callback, OAuth client
 secret, access token, or refresh token. Loopback callbacks are reserved for the
