@@ -4,7 +4,8 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createCliCall, stdioClient } from './test-local-dbt-sdlc.mjs';
-import { verifyGitAuthoring } from './dbt-sdlc.mjs';
+import { McpRetryableError } from './test-hosted-mcp-oauth.mjs';
+import { verifyGitAuthoring, waitForJob } from './dbt-sdlc.mjs';
 
 async function fakeCli(t, source, client = createCliCall) {
   const dir = await mkdtemp(join(tmpdir(), 'dbt-harness-'));
@@ -155,4 +156,16 @@ test('authoring reports the verified branch, save, discard, diff and documentati
     log.every((line) => !line.includes('select cast')),
     'progress must omit file contents',
   );
+});
+
+test('dbt polling retries transient status reads and requires a clean completion', async () => {
+  let calls = 0;
+  await waitForJob(async (name, args) => {
+    assert.equal(name, 'jobs_status');
+    assert.deepEqual(args, { id: 'fixture' });
+    if (++calls === 1) throw new McpRetryableError('temporary', 0);
+    return { job: { status: 'completed' } };
+  }, 'fixture', 0);
+  assert.equal(calls, 2);
+  await assert.rejects(waitForJob(async () => ({ job: { status: 'completed_with_warning' } }), 'fixture', 0), /Fixture job fixture completed_with_warning/);
 });

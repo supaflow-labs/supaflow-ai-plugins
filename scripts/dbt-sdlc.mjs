@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { setTimeout as delay } from 'node:timers/promises';
+import { pollJobStatus } from './test-hosted-mcp-oauth.mjs';
 
 export const fixtureRef = 'fd1e611c5d0654393acf1ebcf7bd9998693ac691';
 export const modelPath = 'models/marts/orders.sql';
@@ -140,28 +140,12 @@ export function verifyResults(command, result, namespace) {
   }
 }
 
-async function waitForJob(call, jobId) {
-  const end =
-    Date.now() + Number(process.env.SUPAFLOW_JOB_TIMEOUT_MS || 3600000);
-  while (Date.now() < end) {
-    const { job } = await call('jobs_status', { id: jobId });
-    const status = job.status.toLowerCase();
-    if (status === 'completed') return;
-    if (
-      [
-        'failed',
-        'cancelled',
-        'error',
-        'aborted',
-        'timed_out',
-        'skipped',
-        'completed_with_warning',
-      ].includes(status)
-    )
-      throw Error('Fixture job ' + jobId + ' ' + status);
-    await delay(3000);
-  }
-  throw Error('Timed out waiting for ' + jobId);
+export async function waitForJob(call, jobId, intervalMs = 3000) {
+  const status = await pollJobStatus(
+    async () => (await call('jobs_status', { id: jobId })).job.status.toLowerCase(),
+    { timeoutMs: Number(process.env.SUPAFLOW_JOB_TIMEOUT_MS || 3600000), intervalMs, requireSuccess: false },
+  );
+  assert.equal(status, 'completed', 'Fixture job ' + jobId + ' ' + status);
 }
 
 export async function runDbtSdlc(call, fixture, log = console.log, resume) {

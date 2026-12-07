@@ -20,6 +20,8 @@ const TERMINAL_JOB_STATES = new Set([
   'completed_with_warning',
   'failed',
   'cancelled',
+  'aborted',
+  'error',
   'timed_out',
   'skipped',
 ]);
@@ -463,19 +465,22 @@ export async function pollJob(
   client,
   workspaceId,
   jobId,
-  { requireSuccess = true, timeoutMs, intervalMs = 2_000 },
+  options,
 ) {
+  return pollJobStatus(async () => {
+    const result = await client.callTool('jobs_status', { workspace_id: workspaceId, id: jobId }, { quiet: true });
+    return content(result).job?.status;
+  }, options);
+}
+
+export async function pollJobStatus(readStatus, { requireSuccess = true, timeoutMs, intervalMs = 2_000 }) {
   const deadline = Date.now() + timeoutMs;
   let lastStatus = null;
   let transientRetries = 0;
   while (Date.now() < deadline) {
-    let result;
+    let status;
     try {
-      result = await client.callTool(
-        'jobs_status',
-        { workspace_id: workspaceId, id: jobId },
-        { quiet: true },
-      );
+      status = await readStatus();
     } catch (error) {
       if (!(error instanceof McpTransportError || error instanceof McpRetryableError)) {
         throw error;
@@ -485,7 +490,6 @@ export async function pollJob(
       await sleep(Math.max(intervalMs, error.retryAfterMs || 0));
       continue;
     }
-    const status = content(result).job?.status;
     if (status !== lastStatus) {
       console.log(`INFO jobs_status status=${status || 'unknown'}`);
       lastStatus = status;
