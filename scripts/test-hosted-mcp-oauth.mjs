@@ -1369,6 +1369,7 @@ async function main() {
   const contractUrl = new URL('../contracts/hosted-tools.json', import.meta.url);
   const contract = JSON.parse(await readFile(fileURLToPath(contractUrl), 'utf8'));
   let lifecycleCompleted = false;
+  let expectedTools = contract.tools;
   try {
     const toolList = await client.rpc('tools/list', {});
     const actualNames = toolList.tools?.map((tool) => tool.name) || [];
@@ -1378,7 +1379,15 @@ async function main() {
     if (actualNames.some((name) => name.startsWith('agent_'))) {
       throw new Error('Hosted MCP advertised a forbidden local-agent tool');
     }
-    for (const tool of toolList.tools || []) checkToolScopes(tool, testClient);
+    for (const tool of toolList.tools || []) {
+      checkToolScopes(tool, testClient);
+      if (!tool.name.startsWith('dbt_')) continue;
+      const required = contract.dbtRequiredFields[tool.name];
+      if (!required || JSON.stringify([...required].sort()) !==
+          JSON.stringify([...(tool.inputSchema.required ?? [])].sort())) {
+        throw new Error('Required fields differ from hosted-tools.json for ' + tool.name);
+      }
+    }
     console.log(`PASS tools/list count=${actualNames.length}`);
     if (oauthOnly) {
       console.log('PASS oauth_only_no_resource_mutations');
@@ -1393,6 +1402,85 @@ async function main() {
       return;
     }
 
+    if (process.env.SUPAFLOW_DBT_SDLC === 'true') {
+      if (
+        process.env.SUPAFLOW_LIVE_MUTATIONS !== 'true' ||
+        process.env.SUPAFLOW_E2E_DESTINATION_WRITES_ACK !==
+          'I_ACCEPT_TEST_DESTINATION_WRITES'
+      )
+        throw new Error(
+          'dbt SQL Server acceptance requires explicit fixture and destination write opt-ins',
+        );
+      const { runDbtSdlc, fixtureRef } = await import('./dbt-sdlc.mjs');
+      const workspace_id = requiredEnvironment('SUPAFLOW_E2E_WORKSPACE_ID');
+      const namespace = requiredEnvironment('SUPAFLOW_DBT_NAMESPACE');
+      if (!/^[a-z][a-z0-9_]{1,90}$/.test(namespace))
+        throw new Error('Invalid fixture namespace');
+      expectedTools = [
+        'dbt_projects_import',
+        'dbt_projects_list',
+        'dbt_projects_get',
+        'dbt_files_get',
+        'jobs_logs',
+        'dbt_catalog',
+        'jobs_status',
+        'dbt_files_list',
+        'dbt_execute',
+        'dbt_preview',
+        'dbt_run_results',
+        'dbt_runs_list',
+        'dbt_docs_get',
+        'dbt_lineage',
+      ];
+      if (process.env.SUPAFLOW_DBT_RESUME_PROJECT_ID) {
+        // The replay verifies the original import receipt and never submits a second import.
+        expectedTools = expectedTools.filter(name =>
+          !['dbt_projects_import', 'dbt_execute', 'dbt_preview'].includes(name)
+        );
+        console.log('Checking existing fixture import and command jobs');
+      }
+      if (process.env.SUPAFLOW_DBT_GIT_BRANCH) {
+        expectedTools.push('dbt_git_status', 'dbt_git_branch', 'dbt_git_switch',
+          'dbt_git_discard', 'dbt_git_diff', 'dbt_files_save', 'dbt_docs_save');
+        for (const tool of ['dbt_execute', 'dbt_preview']) {
+          if (!expectedTools.includes(tool)) expectedTools.push(tool);
+        }
+        if (process.env.SUPAFLOW_DBT_GIT_ACCOUNT_ID) expectedTools.push('dbt_git_commit','dbt_git_push','dbt_git_pull');
+      }
+      await runDbtSdlc(
+        async (name, args) =>
+          content(
+            await client.callTool(
+              name,
+              { ...args, workspace_id },
+              { quiet: true },
+            ),
+          ),
+        {
+          name: namespace,
+          api_name: namespace,
+          warehouse_datasource_id: requiredEnvironment(
+            'SUPAFLOW_DBT_WAREHOUSE_ID',
+          ),
+          remote_url: 'https://github.com/pungaa/jaffle_shop_sqlserver',
+          default_ref: fixtureRef,
+          target_namespace: namespace,
+        },
+        (phase, command, ...details) => {
+          if (phase.startsWith('authoring ')) {
+            console.log(phase, command, ...details);
+            return;
+          }
+          if (phase === 'queued') {
+            const tool = command === 'show' ? 'dbt_preview' : 'dbt_execute';
+            if (!expectedTools.includes(tool)) expectedTools.push(tool);
+          }
+          console.log(phase === 'passed' ? 'PASS dbt ' + command : 'dbt ' + phase);
+        },
+      );
+      lifecycleCompleted = true;
+      return;
+    }
     const sourceDatasourceId = requiredEnvironment('SUPAFLOW_E2E_SOURCE_DATASOURCE_ID');
     const destinationProjectId = requiredEnvironment(
       'SUPAFLOW_E2E_DESTINATION_PROJECT_ID',
@@ -1401,9 +1489,11 @@ async function main() {
       .split(',')
       .map((value) => value.trim())
       .filter(Boolean);
+    // Pipeline fixtures cannot exercise dbt jobs. The dedicated dbt suite checks them.
+    expectedTools=contract.tools.filter(name=>!name.startsWith('dbt_'));
     await runLiveParity(
       client,
-      contract,
+      {...contract,tools:expectedTools},
       jobTimeoutMs,
       sourceDatasourceId,
       destinationProjectId,
@@ -1413,7 +1503,10 @@ async function main() {
     lifecycleCompleted = true;
   } finally {
     if (client.writeReport) {
-      await client.writeReport(process.env.SUPAFLOW_MCP_TEST_REPORT || 'artifacts/hosted-mcp/inspector-report.json', contract.tools, lifecycleCompleted);
+      const report = await client.writeReport(process.env.SUPAFLOW_MCP_TEST_REPORT || 'artifacts/hosted-mcp/inspector-report.json', expectedTools, lifecycleCompleted);
+      if (lifecycleCompleted && process.env.SUPAFLOW_DBT_SDLC === 'true' && report.missing_tools.length) {
+        throw new Error('Missing Inspector dbt lifecycle calls: ' + report.missing_tools.join(', '));
+      }
     }
   }
 }

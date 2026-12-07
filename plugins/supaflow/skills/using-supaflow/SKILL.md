@@ -1,6 +1,6 @@
 ---
 name: using-supaflow
-description: Build, run, monitor, and troubleshoot Supaflow data pipelines through the hosted Supaflow integration.
+description: Build, run, monitor, and troubleshoot Supaflow data pipelines and dbt projects through the hosted Supaflow integration.
 ---
 
 # Operate Supaflow pipelines
@@ -19,6 +19,12 @@ Use the hosted Supaflow MCP tools for Supaflow control-plane workflows. Hosted j
 8. Catalog reset is an exceptional recovery workflow. After `datasources_reset_catalog`, poll `datasources_catalog_reset_status` until `maintenance_active` is false; the ordinary job can become terminal before pipeline-selection restoration finishes. Then re-read the datasource catalog and affected pipeline selections before continuing.
 9. Retry a read or status call only when the tool result explicitly reports `retryable: true`. Honor `retry_after_ms`, keep retries bounded, and stop on authorization, validation, or not-found errors.
 10. For `pipelines_schema_list`, offsets address the full catalog, including unselected objects. Advance offset by the requested limit while `has_more` is true, even if the selected objects page is empty or shorter than the limit. Do not claim a complete selection until pagination finishes. For full datasource or pipeline inventory traversal, use `sort=id` and `after_id` with the last returned ID until an empty page; this is a live traversal, not a database snapshot.
+
+## Work with a dbt project
+
+Find the project with `dbt_projects_list` or import it with `dbt_projects_import` and wait for revision 1. For a Git-bound project, use `dbt_git_status` to locate the personal branch or create one with `dbt_git_branch`. Read the source tree and existing schema YAML before editing. Call `dbt_files_save` for the model SQL and again for its tests, passing the revision returned by the preceding save.
+
+Use `dbt_execute` to compile, run, and test the selected model. Wait for each job and read `dbt_run_results` by job ID. Report each requested test's status and failure count. Use `dbt_runs_list` to find a docs generation job for `dbt_docs_get`, `dbt_lineage`, and the published metadata in `dbt_catalog`. Use `dbt_preview` to inspect materialized rows.
 
 ### Diagnose an existing failed job
 

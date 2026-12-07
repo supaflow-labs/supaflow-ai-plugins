@@ -125,16 +125,239 @@ test('shared entrypoint selects Inspector and emits incomplete coverage for a re
   const dir=await mkdtemp(join(tmpdir(),'inspector-entry-test-'));
   try {
     const contract=JSON.parse(await readFile(new URL('../contracts/hosted-tools.json',import.meta.url),'utf8'));
-    const tools=contract.tools.map(name=>({name,annotations:{readOnlyHint:true},securitySchemes:[{type:'oauth2',scopes:['user:org:read','supaflow:read']}],_meta:{securitySchemes:[{type:'oauth2',scopes:['user:org:read','supaflow:read']}]}}));
+    const tools=contract.tools.map(name=>({name,inputSchema:{type:'object',required:contract.dbtRequiredFields[name] ?? []},annotations:{readOnlyHint:true},securitySchemes:[{type:'oauth2',scopes:['user:org:read','supaflow:read']}],_meta:{securitySchemes:[{type:'oauth2',scopes:['user:org:read','supaflow:read']}]}}));
     const binary=join(dir,'inspector');
     await writeFile(binary,'#!/usr/bin/env node\nif(!process.argv.includes("--stored-auth-only"))process.exit(2);\nconsole.log('+JSON.stringify(JSON.stringify({result:{tools}}))+');\n',{mode:0o700});
     const report=join(dir,'report.json');
     const env={...process.env,SUPAFLOW_MCP_TEST_CLIENT:'inspector',SUPAFLOW_INSPECTOR_BIN:binary,SUPAFLOW_OAUTH_CLIENT_ID:'public-fixture',SUPAFLOW_MCP_URL:'https://app.test/mcp',SUPAFLOW_OAUTH_ONLY:'true',SUPAFLOW_MCP_TEST_REPORT:report};
     delete env.SUPAFLOW_OAUTH_REDIRECT_URI;
     const {stdout}=await promisify(execFile)(process.execPath,[fileURLToPath(new URL('./test-hosted-mcp-oauth.mjs',import.meta.url))],{env});
-    assert.match(stdout,/PASS tools\/list count=47/);
+    assert.ok(stdout.includes(`PASS tools/list count=${tools.length}`));
     const saved=JSON.parse(await readFile(report,'utf8'));
     assert.equal(saved.status,'incomplete');
-    assert.equal(saved.missing_tools.length,47);
+    assert.equal(saved.missing_tools.length,tools.length);
   } finally {await rm(dir,{recursive:true,force:true});}
+});
+
+test('Inspector preserves individual dbt job outcomes and fails the fixture on a missing or failing test', async () => {
+  const { verifyResults } = await import('./dbt-sdlc.mjs');
+  const nodes = Array.from({ length: 30 }, (_, i) => ({
+    unique_id: (i < 27 ? 'test' : 'unit_test') + '.fixture.check_' + i,
+    status: 'pass',
+    failures: 0,
+  }));
+  const client = createInspectorClient('https://app.test/mcp', {
+    ...options,
+    execute: async (_binary, args) => {
+      assert.equal(args[args.indexOf('--tool-name') + 1], 'dbt_run_results');
+      assert.deepEqual(JSON.parse(args[args.indexOf('--tool-args-json') + 1]), {
+        workspace_id: 'workspace',
+        job_id: 'test-job',
+      });
+      return {
+        stdout: JSON.stringify({
+          result: { structuredContent: { job_id: 'test-job', nodes } },
+        }),
+      };
+    },
+  });
+  const response = await client.callTool(
+    'dbt_run_results',
+    { workspace_id: 'workspace', job_id: 'test-job' },
+    { quiet: true },
+  );
+  verifyResults('test', response.structuredContent);
+  assert.throws(() => verifyResults('test', { nodes: nodes.slice(1) }));
+  assert.throws(() =>
+    verifyResults('test', {
+      nodes: [...nodes.slice(1), { ...nodes[0], status: 'fail', failures: 1 }],
+    }),
+  );
+});
+
+test('replays all eleven SQL Server fixture operations through the Inspector adapter', async () => {
+  const { commands, fixtureRef, modelPath, runDbtSdlc } =
+    await import('./dbt-sdlc.mjs');
+  const queued = [];
+  const namespace = 'fixture_ci';
+  const common = { status: 'success', compiled_sql: 'select 1' };
+  const nodeList = (length, type, status = 'success') =>
+    Array.from({ length }, (_, i) => ({
+      ...common,
+      unique_id: type + '.demo.n' + i,
+      status,
+      failures: 0,
+    }));
+  function fixtureResults(command) {
+    let nodes = [];
+    const result = { job_id: command };
+    let text = 'dbt=1.12.5 sqlserver=1.12.1';
+    switch (command) {
+      case 'list':
+        text += ' jaffle_shop.marts.orders';
+        break;
+      case 'snapshot':
+        text += ' Nothing to do';
+        break;
+      case 'compile':
+      case 'docs_generate':
+        text +=
+          ' 13 models 6 seeds 27 data tests 3 unit tests 6 sources 6 semantic models 3 saved queries';
+        nodes = nodeList(46, 'model');
+        result.compiled = [
+          { unique_id: 'model.demo.orders', compiled_sql: 'select 1' },
+        ];
+        break;
+      case 'seed':
+        nodes = nodeList(6, 'seed').map((n, i) => ({
+          ...n,
+          adapter_response: { rows_affected: i === 0 ? 153864 : 0 },
+        }));
+        text += ' ' + namespace + '_raw.raw_orders';
+        break;
+      case 'run':
+        nodes = nodeList(13, 'model');
+        text += ' ' + namespace + '.orders';
+        break;
+      case 'test':
+        nodes = [
+          ...nodeList(27, 'test', 'pass'),
+          ...nodeList(3, 'unit_test', 'pass'),
+        ];
+        break;
+      case 'build':
+        nodes = [
+          ...nodeList(19, 'model'),
+          ...nodeList(30, 'test', 'pass'),
+          ...nodeList(3, 'saved_query', 'no-op'),
+        ];
+        break;
+      case 'source_freshness':
+        result.freshness = [
+          ...nodeList(4, 'source', 'pass'),
+          { unique_id: 'source.demo.raw_orders', status: 'warn' },
+          { unique_id: 'source.demo.raw_stores', status: 'warn' },
+        ];
+        break;
+      case 'show':
+        result.preview = {
+          model: { path: modelPath },
+          rows: Array(100).fill([1]),
+          limit: 100,
+        };
+        break;
+    }
+    return {
+      ...result,
+      nodes,
+      logs: [{ file: '001-' + command + '-dbt.log', content: text }],
+    };
+  }
+  const client = createInspectorClient('https://app.test/mcp', {
+    ...options,
+    execute: async (_binary, argv) => {
+      const tool = argv[argv.indexOf('--tool-name') + 1];
+      const arg = JSON.parse(argv[argv.indexOf('--tool-args-json') + 1]);
+      assert.equal(arg.workspace_id, 'w');
+      let value;
+      switch (tool) {
+        case 'dbt_projects_import':
+          assert.equal(arg.default_ref, fixtureRef);
+          value = { project_id: 'p', import_job_id: 'import' };
+          break;
+        case 'dbt_projects_list':
+          value = { projects: [{ id: 'p' }] };
+          break;
+        case 'dbt_projects_get':
+          value = { project: { target_namespace: namespace } };
+          break;
+        case 'jobs_status':
+          value = arg.id === 'build-slot-timeout'
+            ? { job: { status: 'failed', statusMessage: 'Timed out waiting for a transformation runtime slot' } }
+            : { job: { status: 'completed' } };
+          break;
+        case 'jobs_logs':
+          value = {
+            job: {
+              response: {
+                job_metadata: { revision: 1, resolved_commit_sha: fixtureRef },
+                steps: [
+                  'resolve_dependencies',
+                  'install_dependencies',
+                  'publish_source',
+                ].map((step_name) => ({ step_name, step_status: 'completed' })),
+              },
+            },
+          };
+          break;
+        case 'dbt_files_list':
+          value = { revision: 1, files: [{ path: modelPath }] };
+          break;
+        case 'dbt_files_get':
+          value = { content: 'name: jaffle_shop' };
+          break;
+        case 'dbt_execute':
+          assert.equal(arg.select, undefined);
+          assert.equal(
+            arg.full_refresh,
+            ['run', 'build', 'seed'].includes(arg.command) || undefined,
+          );
+          queued.push(arg.command);
+          value = { job_id: arg.command };
+          break;
+        case 'dbt_preview':
+          assert.equal(arg.model_path, modelPath);
+          queued.push('show');
+          value = { job_id: 'show' };
+          break;
+        case 'dbt_run_results':
+          assert.equal(arg.include_logs, true);
+          value = fixtureResults(arg.job_id);
+          break;
+        case 'dbt_docs_get':
+          value = { model: { name: 'orders', columns: [{ name: 'id' }] } };
+          break;
+        case 'dbt_lineage':
+          value = { edges: [{}] };
+          break;
+        case 'dbt_catalog':
+          value = {
+            catalogs: [],
+            publication: {
+              job_id: arg.job_id,
+              models: { orders: { path: modelPath } },
+            },
+          };
+          break;
+        case 'dbt_runs_list':
+          value = { jobs: [
+            { id: 'import' },
+            { id: 'build-slot-timeout', job_status: 'failed', job_command: 'build' },
+            ...queued.map((job_command) => ({ id: job_command, job_command })),
+          ] };
+          break;
+        default:
+          throw Error('unexpected ' + tool);
+      }
+      return {
+        stdout: JSON.stringify({ result: { structuredContent: value } }),
+      };
+    },
+  });
+  const call = async (name, args) => (
+    await client.callTool(name, { ...args, workspace_id: 'w' }, { quiet: true })
+  ).structuredContent;
+  const fixture = { default_ref: fixtureRef, target_namespace: namespace };
+  await runDbtSdlc(call, fixture, () => {});
+  assert.deepEqual(queued, commands);
+
+  // A resumed suite reuses completed jobs and recognizes the earlier slot timeout.
+  const events = [];
+  await runDbtSdlc(call, fixture, (...args) => events.push(args), {
+    project_id: 'p', import_job_id: 'import',
+  });
+  assert.deepEqual(queued, commands);
+  assert(events.some(([phase, command, id]) =>
+    phase === 'slot timeout before execution' && command === 'build' && id === 'build-slot-timeout'
+  ));
 });
