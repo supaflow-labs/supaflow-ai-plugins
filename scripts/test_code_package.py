@@ -26,7 +26,24 @@ class CodePackageTests(unittest.TestCase):
             self.assertIsInstance(frontmatter["description"], str)
             self.assertTrue(frontmatter["description"].strip())
             names.add(frontmatter["name"])
-        self.assertEqual(len(names), 6)
+        self.assertEqual(len(names), 8)
+
+    def test_public_build_and_deploy_skills_match_and_are_reachable(self):
+        for name in ("build-supaflow-connector", "manage-supaflow-agent"):
+            relative = Path("skills") / name / "SKILL.md"
+            self.assertEqual((self.package / relative).read_bytes(),
+                             (ROOT / "vendors/openai" / relative).read_bytes())
+        agents = (self.package / "skills/supaflow-code-agents/SKILL.md").read_text()
+        self.assertIn("../manage-supaflow-agent/SKILL.md", agents)
+        self.assertNotIn("outside this package's current scope", agents)
+
+    def test_both_dbt_workflows_wait_for_scratch_and_resolve_linked_account(self):
+        for skill in [self.package / "skills/using-supaflow-code/SKILL.md",
+                      ROOT / "plugins/supaflow/skills/using-supaflow/SKILL.md"]:
+            workflow = skill.read_text()
+            self.assertIn("poll the returned `init_job_id`", workflow)
+            self.assertIn("credentialGate.selectedCredentialId", workflow)
+            self.assertIn("credentialGate.compatibleAccounts[].id", workflow)
 
     def test_missing_agent_skill_is_rejected(self):
         (self.package / "skills/supaflow-code-agents/SKILL.md").unlink()

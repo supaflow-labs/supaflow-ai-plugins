@@ -15,4 +15,6 @@ Use local `agent_status` and narrowly scoped `agent_logs` for diagnostics. Inspe
 - Stop: confirm the exact container; stopping preserves identity. Do not stop an unrelated container or daemon.
 - Remove: confirm forced container removal. With `purge:true`/`--purge`, explain that the identity volume is deleted and the next enrollment creates a new identity requiring approval. Revoked identity cannot be fixed by repeatedly minting tokens: obtain explicit authorization for any purge/re-enrollment and explain any old-record cleanup needed in Settings > Agents.
 
-Agent logs and bootstrap output may contain secrets. Report only redacted diagnostics; never display registration tokens, environment files, or private keys. Connector development is outside this package's current scope.
+Agent logs and bootstrap output may contain secrets. Report only redacted diagnostics; never display registration tokens, environment files, or private keys.
+
+For a requested build and deployment, first follow the [Python connector skill](../build-supaflow-connector/SKILL.md), then pass its verified artifact directory to the [private agent deployment skill](../manage-supaflow-agent/SKILL.md). It checks the intended host, Docker container and minimum platform version before running `supaflow connectors dev deploy`.

@@ -2,13 +2,13 @@
 
 ## GitHub-only local Code edition
 
-`plugins/supaflow-code` is a separate local Codex package in the GitHub marketplace. It launches `supaflow mcp` under `supaflow-local`, uses CLI authentication and selected workspace, and requires a local executor. Its six skills and explicit setup check replace Claude-specific commands and SessionStart injection; no hook or permission preapproval is installed. It must not be included in the hosted public ZIP below. Public local-MCP submission requires separate OpenAI eligibility/approval and is outside this release.
+`plugins/supaflow-code` is a separate local Codex package in the GitHub marketplace. It launches `supaflow mcp` under `supaflow-local`, uses CLI authentication and selected workspace, and requires a local executor. Its eight skills and explicit setup check replace Claude-specific commands and SessionStart injection; no hook or permission preapproval is installed. It must not be included in the hosted public ZIP below. Public local-MCP submission requires separate OpenAI eligibility/approval and is outside this release.
 
 The production submission uses the OpenAI plugin portal's **With MCP** path and points directly to `https://app.supa-flow.io/mcp`.
 
 `submission-source.json` records the original MCP-only submission's listing source; it is not an OpenAI upload manifest. Registering or scanning the MCP endpoint does **not** bundle repository skills automatically. The public ZIP source is now [`plugin.json`](plugin.json) and [`mcp.json`](mcp.json), with two shared hosted skills and the CLI-aware connector and private agent skills from `vendors/openai/skills`. The builder adds the connector routing link only to the OpenAI package.
 
-Both public CLI skills come from the `public/` directory of [upstream commit 490fa7132b186642ad2e2429a19bed9f4769304e](https://github.com/supaflow-labs/supaflow-connector-dev-skills/commit/490fa7132b186642ad2e2429a19bed9f4769304e). Refresh each copy using `git show <commit>:public/<skill>/SKILL.md` and record that commit in the package review. The builder verifies the connector and agent skill bytes against `connector-skill.sha256` and `agent-skill.sha256` respectively.
+The public CLI skills are copied from `supaflow-connector-dev-skills/public/`. The builder verifies both files against the reviewed SHA-256 pins. Record the upstream revision when the changes are committed.
 
 The listing links to the [ChatGPT setup guide](https://www.supa-flow.io/agentic-data-pipelines/chatgpt-plugin) and explains signup and secure credential setup. `extensions.com.openai.onboardingSkill` points to `./skills/setup/SKILL.md`. Users choose to run setup after installation; it verifies account/workspace and lists connections without creating or running resources. This does not replace OAuth consent or automatically authorize mutations.
 
@@ -24,7 +24,7 @@ node --test scripts/test-schema-pagination.test.mjs
 python scripts/build_openai_submission.py
 ```
 
-The builder creates `dist/supaflow-openai-1.3.2.zip`, then reads back and validates the **actual ZIP**. Version 1.3.2 is local next-version preparation only; do not replace the submitted 1.2.0 review or its retained archive without explicit authorization. The pagination trace tests validate traversal invariants against sparse-page and skipped-offset fixtures; they do not prove ChatGPT activation or model behavior. The builder fails if the skill, logo, or portable manifests are missing; if any extra files (including private `.app.json` or compatibility manifests) appear; or if the production endpoint changes or gains OAuth overrides. Existing archives are not overwritten: use a separate `--output-dir` for another review build.
+The builder creates `dist/supaflow-openai-1.3.3.zip`, then reads back and validates the **actual ZIP**. Version 1.3.3 is local next-version preparation only; do not replace the submitted 1.2.0 review or its retained archive without explicit authorization. The pagination trace tests validate traversal invariants against sparse-page and skipped-offset fixtures; they do not prove ChatGPT activation or model behavior. The builder fails if the skill, logo, or portable manifests are missing; if any extra files (including private `.app.json` or compatibility manifests) appear; or if the production endpoint changes or gains OAuth overrides. Existing archives are not overwritten: use a separate `--output-dir` for another review build.
 
 This upload preserves the published package name `app-6abadf90c69881919b46c92f36bcfc99` and uses one remote MCP declaration with the existing endpoint and no authentication overrides. Keep the original app-bound local package unchanged. Do not upload that local package as the public ZIP.
 
@@ -125,7 +125,7 @@ node scripts/test-hosted-mcp-oauth.mjs
 ```
 
 Open the printed authorization URL in a browser, approve access, and leave the
-runner active until it reports OAuth, all 47 tool calls, live job completion and cancellation, catalog-reset restoration, and fixture cleanup. Use a Docker-backed source template, a Snowflake destination project, and two to five small explicit objects. The runner copies the source configuration server-side, writes through a unique `mcp_e2e_*` pipeline prefix, creates temporary control-plane resources, verifies catalog reset preserves the selected pipeline objects, and deletes those resources in a `finally` cleanup path. Destination tables or rows can outlive control-plane cleanup, which is why the destination-write acknowledgement is mandatory.
+runner active until it reports OAuth, the 69-tool catalog and the requested tool calls, live job completion and cancellation, catalog-reset restoration, and fixture cleanup. Use a Docker-backed source template, a Snowflake destination project, and two to five small explicit objects. The runner copies the source configuration server-side, writes through a unique `mcp_e2e_*` pipeline prefix, creates temporary control-plane resources, verifies catalog reset preserves the selected pipeline objects, and deletes those resources in a `finally` cleanup path. Destination tables or rows can outlive control-plane cleanup, which is why the destination-write acknowledgement is mandatory.
 
 Run `node --test scripts/test-hosted-mcp-resilience.test.mjs` first to inject
 transport, retryable HTTP, typed tool, and permanent failures into the polling

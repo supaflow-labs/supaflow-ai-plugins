@@ -5,7 +5,7 @@ description: Inspect, monitor, diagnose, or cancel a Supaflow job using local CL
 
 # Local jobs
 
-Read [entry rules](../using-supaflow-code/SKILL.md) and [setup](../using-supaflow-code/setup.md). Reuse the exact job ID returned by the triggering operation. Poll `jobs_status` or `supaflow jobs status <id> --json`, not full job details. Follow the user's monitoring time limit; if observation must stop, report the last actual state and ID rather than claiming completion. Do not invent a job ID from a pipeline or schedule ID.
+Read [entry rules](../using-supaflow-code/SKILL.md) and [setup](../using-supaflow-code/setup.md). Reuse the exact job ID returned by the triggering operation. Poll `jobs_status` or `supaflow jobs status <id> --summary --json`, not full job details. Follow the user's monitoring time limit; if observation must stop, report the last actual state and ID rather than claiming completion. Do not invent a job ID from a pipeline or schedule ID.
 
 Read `job.id`, `job.status`, `job.statusMessage`, and `job.updatedAt` from `jobs_status`. Terminal statuses include `completed`, `completed_with_warning`, `failed`, `cancelled`, `timed_out`, and `skipped`; stop polling on all of them. A skipped job is not a successful sync. Retrieve `jobs_get` once terminal for `execution_duration_ms`, `ended_at`, `job_response`, and `object_details`. Report returned metrics only. Per-object names use `fully_qualified_source_object_name`; metrics use stage-specific fields such as `ingestion_metrics.output_row_count`.
 
