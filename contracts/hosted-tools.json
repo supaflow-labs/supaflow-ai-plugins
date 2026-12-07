@@ -13,6 +13,28 @@
     "pipelines_get",
     "pipelines_schema_list",
     "projects_list",
+    "dbt_projects_list",
+    "dbt_projects_get",
+    "dbt_files_list",
+    "dbt_files_get",
+    "dbt_files_save",
+    "dbt_execute",
+    "dbt_projects_import",
+    "dbt_runs_list",
+    "dbt_preview",
+    "dbt_lineage",
+    "dbt_catalog",
+    "dbt_docs_get",
+    "dbt_docs_save",
+    "dbt_git_status",
+    "dbt_git_diff",
+    "dbt_git_switch",
+    "dbt_git_branch",
+    "dbt_git_commit",
+    "dbt_git_discard",
+    "dbt_git_pull",
+    "dbt_git_push",
+    "dbt_run_results",
     "jobs_list",
     "jobs_status",
     "jobs_cancel",
@@ -63,5 +85,127 @@
     "process_control",
     "credential_bootstrap",
     "workspaces_select"
-  ]
+  ],
+  "dbtRequiredFields": {
+    "dbt_projects_list": [
+      "workspace_id"
+    ],
+    "dbt_projects_get": [
+      "workspace_id",
+      "project_id"
+    ],
+    "dbt_files_list": [
+      "workspace_id",
+      "project_id"
+    ],
+    "dbt_files_get": [
+      "workspace_id",
+      "project_id",
+      "path"
+    ],
+    "dbt_files_save": [
+      "workspace_id",
+      "project_id",
+      "path",
+      "content",
+      "expected_revision"
+    ],
+    "dbt_execute": [
+      "workspace_id",
+      "project_id",
+      "command"
+    ],
+    "dbt_projects_import": [
+      "workspace_id",
+      "name",
+      "api_name",
+      "warehouse_datasource_id",
+      "remote_url",
+      "default_ref"
+    ],
+    "dbt_runs_list": [
+      "workspace_id",
+      "project_id"
+    ],
+    "dbt_preview": [
+      "workspace_id",
+      "project_id",
+      "model_path"
+    ],
+    "dbt_lineage": [
+      "workspace_id",
+      "project_id",
+      "job_id"
+    ],
+    "dbt_catalog": [
+      "workspace_id",
+      "project_id"
+    ],
+    "dbt_docs_get": [
+      "workspace_id",
+      "project_id",
+      "model_path",
+      "job_id"
+    ],
+    "dbt_docs_save": [
+      "workspace_id",
+      "project_id",
+      "model_path",
+      "job_id",
+      "expected_revision"
+    ],
+    "dbt_git_status": [
+      "workspace_id",
+      "project_id"
+    ],
+    "dbt_git_diff": [
+      "workspace_id",
+      "project_id",
+      "path",
+      "status_token"
+    ],
+    "dbt_git_switch": [
+      "workspace_id",
+      "project_id",
+      "name",
+      "expected_revision",
+      "binding_sha256"
+    ],
+    "dbt_git_branch": [
+      "workspace_id",
+      "project_id",
+      "name",
+      "status_token"
+    ],
+    "dbt_git_commit": [
+      "workspace_id",
+      "project_id",
+      "message",
+      "changes",
+      "credential_id",
+      "status_token"
+    ],
+    "dbt_git_discard": [
+      "workspace_id",
+      "project_id",
+      "changes",
+      "status_token"
+    ],
+    "dbt_git_pull": [
+      "workspace_id",
+      "project_id",
+      "credential_id",
+      "status_token"
+    ],
+    "dbt_git_push": [
+      "workspace_id",
+      "project_id",
+      "credential_id",
+      "status_token"
+    ],
+    "dbt_run_results": [
+      "workspace_id",
+      "job_id"
+    ]
+  }
 }

@@ -1,7 +1,7 @@
 # Hosted MCP development testing
 
 Run commands from the `supaflow-ai-plugins` repository root. The reviewed tool
-list is `contracts/hosted-tools.json`; the suite currently covers 47 hosted tools.
+list is `contracts/hosted-tools.json`. Select the dbt fixture workflow below to exercise the transformation tools.
 Inspector and the direct OAuth runner share `scripts/test-hosted-mcp-oauth.mjs`,
 including catalog reset recovery, job polling, cancellation, and cleanup.
 
@@ -207,3 +207,34 @@ against authorized fixtures when new runtime behavior needs live verification.
 The existing direct OAuth mode remains available with
 `SUPAFLOW_MCP_TEST_CLIENT=direct` (the default), using
 `SUPAFLOW_OAUTH_REDIRECT_URI`. See the [OpenAI lifecycle instructions](../vendors/openai/README.md#hosted-server-lifecycle-harness).
+
+## SQL Server dbt lifecycle
+
+After the DEV Inspector authentication above, select the disposable SQL Server fixture
+with `SUPAFLOW_E2E_WORKSPACE_ID` and `SUPAFLOW_DBT_WAREHOUSE_ID`. Set
+`SUPAFLOW_DBT_NAMESPACE` to a unique SQL identifier for this run. Select
+`SUPAFLOW_DBT_SDLC=true`, `SUPAFLOW_LIVE_MUTATIONS=true`, and
+`SUPAFLOW_E2E_DESTINATION_WRITES_ACK=I_ACCEPT_TEST_DESTINATION_WRITES` when invoking
+`node scripts/test-hosted-mcp-oauth.mjs`. Each run provisions a project from the pinned
+Jaffle Shop revision and executes all eleven commands. The project and warehouse
+objects retain the namespace for inspection.
+
+To replay the same assertions against the CLI or its stdio MCP server, set the same
+fixture and write opt-ins, set `SUPAFLOW_APP_URL` explicitly, and select a **new**
+namespace per run. Run `node scripts/test-local-dbt-sdlc.mjs cli` or
+`node scripts/test-local-dbt-sdlc.mjs stdio`. Set `SUPAFLOW_CLI_BIN` to the
+executable built from the matching CLI branch when testing local changes.
+
+To verify model authoring, set `SUPAFLOW_DBT_GIT_BRANCH` to a new disposable
+`supaflow/` branch. The test adds a model and schema tests, exercises a reviewed
+discard, and saves model and column documentation. To also commit, push and pull
+that branch in the public fixture repository, supply the approved linked account
+ID in `SUPAFLOW_DBT_GIT_ACCOUNT_ID`.
+
+An interrupted matrix can reuse its existing jobs while the source is still at
+revision 1. Supply the original namespace plus both `SUPAFLOW_DBT_RESUME_PROJECT_ID`
+and `SUPAFLOW_DBT_RESUME_IMPORT_JOB_ID`. The runner checks project ownership of the
+import job, imported commit, revision and namespace before continuing. It reuses
+completed jobs and reports earlier jobs that timed out waiting for an agent slot.
+Run the three full-refresh matrices sequentially on an agent with a single
+transformation slot.

@@ -1,6 +1,6 @@
 ---
 name: using-supaflow-code
-description: Use Supaflow in local Codex with the CLI and its stdio MCP server for pipeline operations or private-agent setup and diagnostics. Not for hosted MCP tools, browser chat, or cloud sessions.
+description: Use Supaflow in local Codex with the CLI and its stdio MCP server for pipeline operations, dbt projects, or private-agent setup and diagnostics. Not for hosted MCP tools, browser chat, or cloud sessions.
 ---
 
 # Supaflow Code
@@ -20,6 +20,12 @@ Prefer the package's `supaflow-local` stdio MCP tools. Resolve actual host/plugi
 - Docker agent enrollment, approval, upgrades, and removal: [agents](../supaflow-code-agents/SKILL.md).
 
 For a pipeline request, discover existing connections and duplicates before proposing datasource creation. Do not automatically run or schedule a pipeline merely because it was created. Guided connector development is not shipped by this edition.
+
+## Work with a dbt project
+
+Find the project with `dbt_projects_list` or import it with `dbt_projects_import` and wait for revision 1. For a Git-bound project, use `dbt_git_status` to locate the personal branch or create one with `dbt_git_branch`. Read the source tree and existing schema YAML before editing. Call `dbt_files_save` for the model SQL and again for its tests, passing the revision returned by the preceding save.
+
+Use `dbt_execute` to compile, run, and test the selected model. Wait for each job and read `dbt_run_results` by job ID. Report each requested test's status and failure count. Use `dbt_runs_list` to find a docs generation job for `dbt_docs_get`, `dbt_lineage`, and the published metadata in `dbt_catalog`. Use `dbt_preview` to inspect materialized rows.
 
 ## Safety and execution
 
