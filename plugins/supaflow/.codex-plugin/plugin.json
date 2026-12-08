@@ -1,6 +1,6 @@
 {
   "name": "supaflow",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Build, run, monitor, and troubleshoot data pipelines with Supaflow.",
   "author": {
     "name": "Supaflow, LLC",
@@ -26,7 +26,7 @@
   "interface": {
     "displayName": "Supaflow",
     "shortDescription": "Run ETL pipelines & dbt models",
-    "longDescription": "Build and run data pipelines directly in ChatGPT. Move data across SaaS apps, databases, data warehouses, and data lakes. Transform data using dbt Core™ models and sync data to your business apps with reverse ETL. Orchestrate pipelines, manage schedules, and troubleshoot issues—all through conversation.",
+    "longDescription": "Build and run data pipelines directly in ChatGPT. Move data across SaaS apps, databases, data warehouses, and data lakes. Build and test dbt Core™ models with Git branch workflows, and sync data to your business apps with reverse ETL. Orchestrate pipelines, manage schedules, and troubleshoot issues—all through conversation.",
     "developerName": "Supaflow, LLC",
     "category": "Data & Analytics",
     "capabilities": ["Interactive", "Read", "Write"],

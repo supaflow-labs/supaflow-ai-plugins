@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "supaflow-code",
-  "version": "0.1.3",
-  "description": "Local Codex workflows for Supaflow pipelines and private agents using the Supaflow CLI and its stdio MCP server. GitHub installation; requires local execution.",
+  "version": "0.1.4",
+  "description": "Local Codex workflows for Supaflow pipelines, dbt Core™ models, Python source connectors, and private agents using the Supaflow CLI and its stdio MCP server. Install from GitHub with a local shell and Supaflow CLI 0.11.0 or newer.",
   "author": {
     "name": "Supaflow, LLC",
     "email": "support@supa-flow.io",
