@@ -13,7 +13,7 @@ function fixture(overrides = {}) {
   const calls = []
   const results = {
     'node --version': { status: 0, stdout: 'v18.0.0\n' },
-    'supaflow --version': { status: 0, stdout: '0.10.0\n' },
+    'supaflow --version': { status: 0, stdout: '0.11.0\n' },
     'supaflow auth status --json': { status: 0, stdout: JSON.stringify(auth) },
     'docker version --format {{.Server.Version}}': { status: 0, stdout: '28.0.0\n' },
     ...overrides,
@@ -48,7 +48,8 @@ test('Node and CLI minimum versions reject missing, old, malformed and prereleas
     ['node --version', 'v17.9.9', 'NODE_UNAVAILABLE_OR_UNSUPPORTED'],
     ['node --version', 'unexpected', 'NODE_UNAVAILABLE_OR_UNSUPPORTED'],
     ['supaflow --version', '0.7.99', 'CLI_UNAVAILABLE_OR_UNSUPPORTED'],
-    ['supaflow --version', '0.10.0-beta.1', 'CLI_UNAVAILABLE_OR_UNSUPPORTED'],
+    ['supaflow --version', '0.10.0', 'CLI_UNAVAILABLE_OR_UNSUPPORTED'],
+    ['supaflow --version', '0.11.0-beta.1', 'CLI_UNAVAILABLE_OR_UNSUPPORTED'],
     ['supaflow --version', '0.9.1', 'CLI_UNAVAILABLE_OR_UNSUPPORTED'],
   ]) {
     const fake = fixture({ [key]: { status: 0, stdout: bad } })
@@ -62,7 +63,7 @@ test('Node and CLI minimum versions reject missing, old, malformed and prereleas
 })
 
 test('newer major/minor CLI versions remain accepted', () => {
-  for (const version of ['0.10.1', '0.11.0', '1.0.0', '10.2.3']) {
+  for (const version of ['0.11.1', '0.12.0', '1.0.0', '10.2.3']) {
     const fake = fixture({ 'supaflow --version': { status: 0, stdout: version } })
     assert.equal(checkSetup({ run: fake.run }).ready, true)
   }

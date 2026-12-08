@@ -23,7 +23,7 @@ CONNECTOR_ROUTE = (
     "\nFor building a new connector, follow the bundled "
     "[connector development skill](../build-supaflow-connector/SKILL.md). "
     "For private agent management and connector deployment, follow the bundled "
-    "[local agent skill](../manage-supaflow-agent/SKILL.md). Hosted tools handle control-plane operations.\n"
+    "[local agent skill](../manage-supaflow-agent/SKILL.md). Local CLI workflows require Supaflow CLI 0.11.0 or newer. Hosted tools handle control-plane operations.\n"
 )
 LANDING_URL = "https://www.supa-flow.io/agentic-data-pipelines/chatgpt-plugin"
 
@@ -89,7 +89,7 @@ def validate_bundle(files: dict[str, bytes]) -> dict:
         raise ValueError("Reuse the single production MCP endpoint without OAuth overrides")
     contract = json.loads((ROOT / "contracts" / "hosted-tools.json").read_text())
     tools = set(contract["tools"])
-    dbt_inputs = {field for fields in contract["dbtRequiredFields"].values() for field in fields}
+    dbt_inputs = {field for fields in (*contract["dbtRequiredFields"].values(), *contract["dbtCommandOptionalFields"].values()) for field in fields}
     for name in REQUIRED_SKILLS:
         skill = files[f"skills/{name}/SKILL.md"].decode("utf-8")
         if len(files[f"skills/{name}/SKILL.md"]) > 1024 * 1024 or not skill.startswith("---\n"):

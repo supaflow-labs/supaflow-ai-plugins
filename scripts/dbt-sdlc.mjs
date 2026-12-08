@@ -207,7 +207,7 @@ export async function runDbtSdlc(call, fixture, log = console.log, resume) {
       'Import job must belong to this fixture project',
     );
   for (const command of commands) {
-    const args = { project_id, command };
+    const args = { project_id };
     if (['seed', 'run', 'build'].includes(command)) args.full_refresh = true;
     const previous = [];
     for (const job of existing.filter((job) => job.job_command === command)) {
@@ -225,7 +225,7 @@ export async function runDbtSdlc(call, fixture, log = console.log, resume) {
       ? { job_id: previous[0].id }
       : command === 'show'
         ? await call('dbt_preview', { project_id, model_path: modelPath })
-        : await call('dbt_execute', args);
+        : await call('dbt_' + command, args);
     log(previous.length ? 'reused' : 'queued', command, job_id);
     await waitForJob(call, job_id);
     const result = await call('dbt_run_results', {
@@ -379,8 +379,7 @@ export async function verifyGitAuthoring(
   );
   log('authoring verified', 'dbt_git_diff', path);
   for (const command of ['compile', 'run', 'test', 'docs_generate']) {
-    const job_id = await queue('dbt_execute', {
-      command,
+    const job_id = await queue('dbt_' + command, {
       select: ['sdlc_probe'],
     });
     if (command === 'test') {
