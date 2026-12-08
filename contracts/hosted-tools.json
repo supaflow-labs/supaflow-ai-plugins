@@ -18,7 +18,16 @@
     "dbt_files_list",
     "dbt_files_get",
     "dbt_files_save",
-    "dbt_execute",
+    "dbt_parse",
+    "dbt_list",
+    "dbt_compile",
+    "dbt_seed",
+    "dbt_run",
+    "dbt_test",
+    "dbt_snapshot",
+    "dbt_build",
+    "dbt_docs_generate",
+    "dbt_source_freshness",
     "dbt_projects_import",
     "dbt_runs_list",
     "dbt_preview",
@@ -110,10 +119,45 @@
       "content",
       "expected_revision"
     ],
-    "dbt_execute": [
+    "dbt_parse": [
       "workspace_id",
-      "project_id",
-      "command"
+      "project_id"
+    ],
+    "dbt_list": [
+      "workspace_id",
+      "project_id"
+    ],
+    "dbt_compile": [
+      "workspace_id",
+      "project_id"
+    ],
+    "dbt_seed": [
+      "workspace_id",
+      "project_id"
+    ],
+    "dbt_run": [
+      "workspace_id",
+      "project_id"
+    ],
+    "dbt_test": [
+      "workspace_id",
+      "project_id"
+    ],
+    "dbt_snapshot": [
+      "workspace_id",
+      "project_id"
+    ],
+    "dbt_build": [
+      "workspace_id",
+      "project_id"
+    ],
+    "dbt_docs_generate": [
+      "workspace_id",
+      "project_id"
+    ],
+    "dbt_source_freshness": [
+      "workspace_id",
+      "project_id"
     ],
     "dbt_projects_import": [
       "workspace_id",
@@ -206,6 +250,68 @@
     "dbt_run_results": [
       "workspace_id",
       "job_id"
+    ]
+  },
+  "dbtCommandOptionalFields": {
+    "dbt_parse": [
+      "threads",
+      "vars"
+    ],
+    "dbt_list": [
+      "select",
+      "exclude",
+      "vars"
+    ],
+    "dbt_compile": [
+      "select",
+      "exclude",
+      "threads",
+      "vars"
+    ],
+    "dbt_seed": [
+      "select",
+      "exclude",
+      "threads",
+      "vars",
+      "full_refresh"
+    ],
+    "dbt_run": [
+      "select",
+      "exclude",
+      "threads",
+      "vars",
+      "full_refresh"
+    ],
+    "dbt_test": [
+      "select",
+      "exclude",
+      "threads",
+      "vars"
+    ],
+    "dbt_snapshot": [
+      "select",
+      "exclude",
+      "threads",
+      "vars"
+    ],
+    "dbt_build": [
+      "select",
+      "exclude",
+      "threads",
+      "vars",
+      "full_refresh"
+    ],
+    "dbt_docs_generate": [
+      "select",
+      "exclude",
+      "threads",
+      "vars"
+    ],
+    "dbt_source_freshness": [
+      "select",
+      "exclude",
+      "threads",
+      "vars"
     ]
   }
 }
