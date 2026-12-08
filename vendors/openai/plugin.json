@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "app-6abadf90c69881919b46c92f36bcfc99",
-  "version": "1.3.4",
-  "description": "Run and troubleshoot data pipelines in ChatGPT. Build Python source connectors with the Supaflow CLI and manage private agents on their Docker host.",
+  "version": "1.3.5",
+  "description": "Run and troubleshoot data pipelines and build dbt Core™ models in ChatGPT. Build Python source connectors with the Supaflow CLI and manage private agents on their Docker host.",
   "author": {
     "name": "Supaflow, LLC",
     "email": "support@supa-flow.io",
@@ -22,7 +22,7 @@
       "interface": {
         "displayName": "Supaflow",
         "shortDescription": "ETL data pipelines & dbt core",
-        "longDescription": "Plan a pipeline from Salesforce to Snowflake, schedule a sync, or find out why a run failed. Use your connected Supaflow workspace to move data between apps and warehouses, run dbt Core™ models, and sync results back to business apps with reverse ETL.\n\nNeed a source Supaflow doesn’t already cover? In desktop Work or Codex with access to the Supaflow CLI, ask ChatGPT to scaffold a Python source connector, fill in its read method, and test it against sample records. With CLI and Docker access on your agent host, you can also manage a private agent and deploy your connector to it.\n\nGetting started: create a Supaflow account or sign in, install the plugin, and authorize Supaflow. Ask for help getting started to verify your workspace and available connections. Configure source and destination credentials securely in Supaflow before creating or running a pipeline; never paste credentials into chat. Setup guide: https://www.supa-flow.io/agentic-data-pipelines/chatgpt-plugin",
+        "longDescription": "Plan a pipeline from Salesforce to Snowflake, schedule a sync, or find out why a run failed. Use your connected Supaflow workspace to move data between apps and warehouses, build and test dbt Core™ models with Git branch workflows, and sync results back to business apps with reverse ETL.\n\nNeed a source Supaflow doesn’t already cover? In desktop Work or Codex with access to the Supaflow CLI, ask ChatGPT to scaffold a Python source connector, fill in its read method, and test it against sample records. With CLI and Docker access on your agent host, you can also manage a private agent and deploy your connector to it. Run the private agent on Docker in your own VPC to process pipeline data there.\n\nGetting started: create a Supaflow account or sign in, install the plugin, and authorize Supaflow. Ask for help getting started to verify your workspace and available connections. Configure source and destination credentials securely in Supaflow before creating or running a pipeline; never paste credentials into chat. Setup guide: https://www.supa-flow.io/agentic-data-pipelines/chatgpt-plugin",
         "developerName": "Supaflow, LLC",
         "category": "Data & Analytics",
         "capabilities": [],
@@ -39,7 +39,7 @@
         "composerIcon": "./assets/logo.png"
       },
       "publication": {
-        "release_notes": "Adds private Docker agent management and connector deployment. Local skills verify host access before running commands and check the requested minimum agent version in generated and built connector manifests."
+        "release_notes": "Updates the plugin listing to describe dbt model authoring, testing, and Git workflows, and clarifies how private Docker agents process pipeline data in your VPC."
       }
     }
   }

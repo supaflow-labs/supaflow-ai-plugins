@@ -1,8 +1,8 @@
 # Supaflow public skills update
 
-## Version 1.3.4 review
+## Version 1.3.5 listing update
 
-This candidate routes dbt jobs through ten command-specific MCP tools. Deploy the matching hosted server and verify the production catalog before submitting the updated skills. The connector skill is pinned to the current review bytes in `connector-skill.sha256`. The private-agent skill retains its separate pin in `agent-skill.sha256`. Validate the rebuilt archive before submission.
+Version 1.3.4 was approved and published with the ten command-specific dbt tools. Version 1.3.5 updates the public descriptions and release notes to reflect the capabilities already available.
 
 ## Historical handoff
 

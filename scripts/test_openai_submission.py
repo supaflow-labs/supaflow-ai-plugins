@@ -31,7 +31,7 @@ class SubmissionBundleTests(unittest.TestCase):
                 self.assertIn(b"../build-supaflow-connector/SKILL.md", files["skills/using-supaflow/SKILL.md"])
                 self.assertIn(b"../manage-supaflow-agent/SKILL.md", files["skills/using-supaflow/SKILL.md"])
                 self.assertIn("skills/manage-supaflow-agent/SKILL.md", files)
-                self.assertEqual(validate_bundle(files)["version"], "1.3.4")
+                self.assertEqual(validate_bundle(files)["version"], "1.3.5")
 
     def test_onboarding_reference_resolves_to_a_packaged_skill(self):
         manifest = validate_bundle(self.files)

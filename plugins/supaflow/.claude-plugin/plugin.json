@@ -1,6 +1,6 @@
 {
   "name": "supaflow",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Build, run, monitor, and troubleshoot data pipelines with Supaflow.",
   "author": {
     "name": "Supaflow Labs",
