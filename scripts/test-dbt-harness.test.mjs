@@ -21,9 +21,9 @@ test('failed CLI calls retain the structured error without echoing command argum
     `console.log(JSON.stringify({error:{code:'INVALID_INPUT',message:'Expected a model name'}}));process.exit(1)`,
   );
   await assert.rejects(
-    call('dbt_execute', { select: ['private-value'] }),
+    call('dbt_compile', { select: ['private-value'] }),
     (error) => {
-      assert.match(error.message, /dbt_execute.*Expected a model name/);
+      assert.match(error.message, /dbt_compile.*Expected a model name/);
       assert.doesNotMatch(error.message, /private-value/);
       return true;
     },
@@ -55,7 +55,7 @@ test('CLI passes every selector as a separate flag and preserves each value', as
     'console.log(JSON.stringify(process.argv.slice(2)))',
   );
   const selectors = ['stg_orders', 'tag:nightly,config.materialized:table'];
-  const args = await call('dbt_execute', {
+  const args = await call('dbt_compile', {
     project_id: 'project',
     select: selectors,
   });
@@ -105,8 +105,11 @@ test('authoring reports the verified branch, save, discard, diff and documentati
         return { job_id: tool };
       case 'dbt_git_diff':
         return { workingContent: files.get(args.path) };
-      case 'dbt_execute':
-        return { job_id: args.command };
+      case 'dbt_compile':
+      case 'dbt_run':
+      case 'dbt_test':
+      case 'dbt_docs_generate':
+        return { job_id: tool.slice(4) };
       case 'jobs_status':
         return { job: { status: 'completed' } };
       case 'dbt_docs_get':

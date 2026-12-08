@@ -1,8 +1,8 @@
 # Supaflow public skills update
 
-## Version 1.3.3 review
+## Version 1.3.4 review
 
-This candidate includes updated dbt, datasource and Python SDK guidance. The connector skill is pinned to the current review bytes in `connector-skill.sha256`. The private-agent skill retains its separate pin in `agent-skill.sha256`. Validate the rebuilt archive before submission.
+This candidate routes dbt jobs through ten command-specific MCP tools. Deploy the matching hosted server and verify the production catalog before submitting the updated skills. The connector skill is pinned to the current review bytes in `connector-skill.sha256`. The private-agent skill retains its separate pin in `agent-skill.sha256`. Validate the rebuilt archive before submission.
 
 ## Historical handoff
 

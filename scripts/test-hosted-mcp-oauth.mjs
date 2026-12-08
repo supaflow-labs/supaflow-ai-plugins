@@ -1415,7 +1415,7 @@ async function main() {
         throw new Error(
           'dbt SQL Server acceptance requires explicit fixture and destination write opt-ins',
         );
-      const { runDbtSdlc, fixtureRef } = await import('./dbt-sdlc.mjs');
+      const { runDbtSdlc, fixtureRef, commands } = await import('./dbt-sdlc.mjs');
       const workspace_id = requiredEnvironment('SUPAFLOW_E2E_WORKSPACE_ID');
       const namespace = requiredEnvironment('SUPAFLOW_DBT_NAMESPACE');
       if (!/^[a-z][a-z0-9_]{1,90}$/.test(namespace))
@@ -1429,7 +1429,7 @@ async function main() {
         'dbt_catalog',
         'jobs_status',
         'dbt_files_list',
-        'dbt_execute',
+        ...commands.filter(cmd => cmd !== 'show').map(cmd => 'dbt_' + cmd),
         'dbt_preview',
         'dbt_run_results',
         'dbt_runs_list',
@@ -1439,14 +1439,14 @@ async function main() {
       if (process.env.SUPAFLOW_DBT_RESUME_PROJECT_ID) {
         // The replay verifies the original import receipt and never submits a second import.
         expectedTools = expectedTools.filter(name =>
-          !['dbt_projects_import', 'dbt_execute', 'dbt_preview'].includes(name)
+          !['dbt_projects_import', ...commands.map(cmd => 'dbt_' + cmd), 'dbt_preview'].includes(name)
         );
         console.log('Checking existing fixture import and command jobs');
       }
       if (process.env.SUPAFLOW_DBT_GIT_BRANCH) {
         expectedTools.push('dbt_git_status', 'dbt_git_branch', 'dbt_git_switch',
           'dbt_git_discard', 'dbt_git_diff', 'dbt_files_save', 'dbt_docs_save');
-        for (const tool of ['dbt_execute', 'dbt_preview']) {
+        for (const tool of ['dbt_compile', 'dbt_run', 'dbt_test', 'dbt_docs_generate', 'dbt_preview']) {
           if (!expectedTools.includes(tool)) expectedTools.push(tool);
         }
         if (process.env.SUPAFLOW_DBT_GIT_ACCOUNT_ID) expectedTools.push('dbt_git_commit','dbt_git_push','dbt_git_pull');
@@ -1476,7 +1476,7 @@ async function main() {
             return;
           }
           if (phase === 'queued') {
-            const tool = command === 'show' ? 'dbt_preview' : 'dbt_execute';
+            const tool = command === 'show' ? 'dbt_preview' : 'dbt_' + command;
             if (!expectedTools.includes(tool)) expectedTools.push(tool);
           }
           console.log(phase === 'passed' ? 'PASS dbt ' + command : 'dbt ' + phase);

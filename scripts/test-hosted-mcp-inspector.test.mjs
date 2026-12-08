@@ -296,14 +296,23 @@ test('replays all eleven SQL Server fixture operations through the Inspector ada
         case 'dbt_files_get':
           value = { content: 'name: jaffle_shop' };
           break;
-        case 'dbt_execute':
+        case 'dbt_parse':
+        case 'dbt_list':
+        case 'dbt_compile':
+        case 'dbt_seed':
+        case 'dbt_run':
+        case 'dbt_test':
+        case 'dbt_snapshot':
+        case 'dbt_build':
+        case 'dbt_docs_generate':
+        case 'dbt_source_freshness':
           assert.equal(arg.select, undefined);
           assert.equal(
             arg.full_refresh,
-            ['run', 'build', 'seed'].includes(arg.command) || undefined,
+            ['run', 'build', 'seed'].includes(tool.slice(4)) || undefined,
           );
-          queued.push(arg.command);
-          value = { job_id: arg.command };
+          queued.push(tool.slice(4));
+          value = { job_id: tool.slice(4) };
           break;
         case 'dbt_preview':
           assert.equal(arg.model_path, modelPath);

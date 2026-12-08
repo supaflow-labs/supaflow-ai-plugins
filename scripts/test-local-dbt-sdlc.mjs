@@ -2,7 +2,7 @@ import { execFile, spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
-import { runDbtSdlc, fixtureRef } from './dbt-sdlc.mjs';
+import { runDbtSdlc, fixtureRef, commands } from './dbt-sdlc.mjs';
 
 function required(name) {
   const value = process.env[name]?.trim();
@@ -17,7 +17,7 @@ const cliCommands = {
   jobs_logs: ['jobs', 'logs'],
   dbt_catalog: ['dbt', 'catalog'],
   dbt_files_list: ['dbt', 'files', 'list'],
-  dbt_execute: ['dbt', 'execute'],
+  ...Object.fromEntries(commands.filter(cmd => cmd !== 'show').map(cmd => ['dbt_' + cmd, ['dbt', cmd.replaceAll('_', '-')]])),
   dbt_preview: ['dbt', 'preview'],
   dbt_run_results: ['dbt', 'runs', 'results'],
   dbt_docs_get: ['dbt', 'docs', 'get'],
