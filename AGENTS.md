@@ -14,6 +14,7 @@
 ## Repository scope
 
 - This repository packages Supaflow for AI clients and marketplaces. The hosted MCP runtime remains in `supaflow-app`; the local stdio MCP runtime remains in `supaflow-cli`.
+- Sync the public `build-supaflow-connector` skill from `supaflow-connector-dev-skills/public` byte for byte into `plugins/supaflow-code/skills` and `vendors/openai/skills`. Refresh `vendors/openai/connector-skill.sha256` together with both copies. Keep local CLI requirements explicit in provider descriptions.
 - Keep provider-neutral skills and metadata in `plugins/supaflow`. Put provider-specific submission material under `vendors/`.
 - Do not duplicate Supaflow business logic, database access, OAuth token exchange, or MCP tool handlers in this repository.
 - `plugins/supaflow-code` is a self-contained GitHub-installed local Codex package using the existing CLI-backed stdio MCP server. Keep hosted OAuth/app bindings, Claude-specific commands/hooks, automatic setup mutations, and tool preapprovals out of it. Preserve the hosted package and public submission archive as separate surfaces. Run `node --test scripts/test-supaflow-code.test.mjs`, Python package tests, and the repository validator after changes to its manifests, skills, or setup checks.

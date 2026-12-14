@@ -32,11 +32,11 @@ experimental Cortex Agent integration remains separate.
 
 ## Packaging CLI guidance alongside MCP
 
-OpenAI ships one plugin with the hosted app, setup and pipeline skills, and CLI skills for standalone Python source authoring and private agent management. All four skills are discoverable. Agent management additionally requires Docker access on the intended agent host. The connector skill checks local execution and CLI availability before creating files. Hosted operations use the app independently. The optional Supaflow Code edition provides the separate CLI-backed stdio server.
+OpenAI ships one plugin with the hosted app, setup and pipeline skills, and CLI skills for standalone Python connector authoring and private agent management. All four skills are discoverable. Agent management additionally requires Docker access on the intended agent host. The connector skill checks local execution and CLI availability before creating files. Check template support for structured destinations and the installed Python packages for SDK suites before reporting coverage. Hosted operations use the app independently. The optional Supaflow Code edition provides the separate CLI-backed stdio server.
 
 | Client | Package behavior |
 | --- | --- |
-| ChatGPT and hosted Supaflow connections | Ship the hosted app and the CLI-aware Python source connector skill together. Every workspace operation uses the selected workspace ID. |
+| ChatGPT and hosted Supaflow connections | Ship the hosted app and the CLI-aware Python connector skill together. Every workspace operation uses the selected workspace ID. |
 | Local Codex | Supaflow Code declares `requires_local_executor` for the package. Its setup gate checks execution on the intended machine, the CLI, and workspace access before account operations. |
 | Claude Code | The marketplace offers separate hosted and local packages. Supaflow Code resolves the local server or CLI before acting. Claude's skill `compatibility` field describes prerequisites but the client does not enforce it. [Claude skill reference](https://code.claude.com/docs/en/skills#frontmatter-reference) |
 | Cortex Code | One package carries hosted MCP, SQL-based Native App setup and two local CLI skills. Snowsight and cloud sessions hand off local work. Local CoCo CLI must verify the intended host and tools before acting. |

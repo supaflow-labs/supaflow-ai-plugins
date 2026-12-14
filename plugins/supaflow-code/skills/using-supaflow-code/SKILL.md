@@ -19,7 +19,7 @@ Prefer the package's `supaflow-local` stdio MCP tools. Resolve actual host/plugi
 - Cron, timezone, and execution history: [schedules](../supaflow-code-schedules/SKILL.md).
 - Docker agent enrollment, approval, upgrades, and removal: [agents](../supaflow-code-agents/SKILL.md).
 
-For a pipeline request, discover existing connections and duplicates before proposing datasource creation. Do not automatically run or schedule a pipeline merely because it was created. For standalone Python SDK sources use the [connector development skill](../build-supaflow-connector/SKILL.md) before workspace setup.
+For a pipeline request, discover existing connections and duplicates before proposing datasource creation. Do not automatically run or schedule a pipeline merely because it was created. For standalone Python SDK sources or structured destinations use the [connector development skill](../build-supaflow-connector/SKILL.md) before workspace setup.
 
 ## Work with a dbt project
 
