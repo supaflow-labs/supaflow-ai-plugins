@@ -14,11 +14,23 @@ Use the hosted Supaflow MCP tools for Supaflow control-plane workflows. Hosted j
 3. Pass the selected `workspace_id` to connector, project, datasource, pipeline, job, and schedule tools.
 4. Prefer `*_list` tools for discovery and `*_get` tools for one known identifier.
 5. For a new datasource, call `datasources_init` first. Use an approved OAuth setup, Supaflow encrypted envelopes, or `copy_from_identifier`; never place plaintext credentials in MCP input.
-6. For a pipeline, inspect the source catalog, then use `pipelines_prepare_create` followed by `pipelines_create_from_plan` when user review of the object scope is useful. Use `pipelines_create` only when the complete structured configuration and object selection are already known.
+   Datasource creation saves a draft and queues the required test. Poll the returned `test_job_id`, then reread the datasource. Recover a failed test using the saved datasource ID.
+6. For a new pipeline, [resolve its destination project](#reuse-the-destination-project), inspect the source catalog, then use `pipelines_prepare_create` followed by `pipelines_create_from_plan` when user review of the object scope is useful. Use `pipelines_create` only when the complete structured configuration and object selection are already known.
 7. After test, refresh, or sync operations return a job ID, poll `jobs_status` because it returns the smallest result. Terminal job states are: `completed`, `completed_with_warning`, `failed`, `cancelled`, `skipped`, and `timed_out`. Stop polling on every terminal state. Report warnings for `completed_with_warning` and the timeout for `timed_out`; do not present a skipped or timed-out job as a successful sync. Use `jobs_get` and `jobs_logs` for terminal details and report only metrics actually returned. A `schedules_run` result may identify a schedule execution rather than a job: resolve that execution through `schedules_history` and use its returned job ID before polling `jobs_status`. Never use a schedule ID or execution ID as a job ID, or start another run merely to obtain one.
 8. Catalog reset is an exceptional recovery workflow. After `datasources_reset_catalog`, poll `datasources_catalog_reset_status` until `maintenance_active` is false; the ordinary job can become terminal before pipeline-selection restoration finishes. Then re-read the datasource catalog and affected pipeline selections before continuing.
 9. Retry a read or status call only when the tool result explicitly reports `retryable: true`. Honor `retry_after_ms`, keep retries bounded, and stop on authorization, validation, or not-found errors.
 10. For `pipelines_schema_list`, offsets address the full catalog, including unselected objects. Advance offset by the requested limit while `has_more` is true, even if the selected objects page is empty or shorter than the limit. Do not claim a complete selection until pagination finishes. For full datasource or pipeline inventory traversal, use `sort=id` and `after_id` with the last returned ID until an empty page; this is a live traversal, not a database snapshot.
+
+## Reuse the destination project
+
+Supaflow normally creates a pipeline project when a replication destination becomes active. After the saved connection test succeeds and the destination is active, fetch a fresh `projects_list` in the selected `workspace_id`. Read all `projects` pages using `limit`, `offset` and `total`. Match active projects of type `pipeline` by `destinationDatasourceId` equal to the destination UUID.
+
+- If the user specified a project, verify it matches. Resolve any mismatch before proceeding.
+- Otherwise reuse the sole eligible match, even with zero pipelines. If several match, show their names and IDs and ask which to use.
+- If none match, check workspace, readiness and access, then refresh once. A failed or incomplete lookup never justifies creation.
+- Only create a missing or intentionally separate project with explicit approval of its name and destination. Verify the saved project's destination ID.
+
+If the service reports a schema reuse conflict, review the schema and conflicting connector type with the user before setting `confirm_schema_reuse` on the approved create operation.
 
 ## Work with a dbt project
 
@@ -74,7 +86,3 @@ Never jump ahead, binary-search the catalog end, or probe distant offsets. A dis
 ## Local agent boundary
 
 The Supaflow agent runs on the user's own machine, their infrastructure, or Supaflow's public infrastructure. The hosted MCP server cannot install, upgrade, start, stop, inspect, read local logs from, or remove a private agent. Those private-agent lifecycle workflows belong to the separately installed Supaflow CLI and its local stdio MCP server. Never substitute a hosted tool for a local agent command.
-
-For pipeline creation, select a pipeline-type project for the intended destination. If the service reports a schema reuse conflict, review the schema and conflicting connector type with the user before setting `confirm_schema_reuse` on the approved create operation.
-
-Datasource creation saves a draft and queues the required test. Poll the returned `test_job_id`, then reread the datasource. Recover a failed test using the saved datasource ID.
