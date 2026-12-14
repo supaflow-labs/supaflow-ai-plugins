@@ -11,6 +11,8 @@ Discover existing datasources first; prefer direct `datasources_get` for a known
 
 For creation, use `datasources_init` or `supaflow datasources init` for connector-specific properties. Generated env files may contain credential material: let the user configure secrets through an approved local flow, never through chat. Review non-secret configuration and obtain approval before creating. Do not run init merely to inspect an existing datasource.
 
+Supaflow normally creates a pipeline project when a replication destination becomes active. For a follow-up pipeline, [look up the project again](../supaflow-code-pipelines/SKILL.md) using the saved destination ID. Do not create a project as part of datasource setup.
+
 For edits, the CLI replaces the config object: export the existing env file with `datasources_get(output_file:...)` or `supaflow datasources get <identifier> --output <path>`, preserve unchanged encrypted values, and submit through the supported env-file flow. Do not reconstruct a partial config or print the file. File writes need an explicitly resolved local path and must not overwrite unrelated work. Exported encrypted envelopes are still excluded from conversation output.
 
 Local catalog export with `output_file` or CLI `--output` returns file metadata/counts; objects live in the file as an array with `fully_qualified_name`, `selected`, and `fields`. Do not parse the count as the catalog or apply hosted catalog pagination. Default to existing discovery; refresh/test calls create jobs and need request authority. For diagnostics, report safe names, connector types, states, and redacted errors. Confirm deletion and re-read state afterward.

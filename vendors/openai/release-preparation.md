@@ -1,5 +1,9 @@
 # Supaflow public skills update
 
+## Version 1.3.6 project reuse
+
+The hosted skill refreshes the project list after a destination becomes active and matches existing pipeline projects by destination ID. Verify the [offline project reuse trials](../../docs/skill-behavior-tests.md) before submission.
+
 ## Version 1.3.5 listing update
 
 Version 1.3.4 was approved and published with the ten command-specific dbt tools. Version 1.3.5 updates the public descriptions and release notes to reflect the capabilities already available.
