@@ -138,7 +138,7 @@ Opening that PR or contacting maintainers requires a separate explicit request.
 Suggested PR title: `feat(supaflow): add local connector development and agent skills`
 
 Suggested body: Updates the existing Supaflow plugin for Cortex Code with local
-Python source connector development and private Docker agent management. Users
+Python connector development and private Docker agent management. Users
 can build and test a connector on their development machine and deploy its wheel
 on the Docker host. The package also supports hosted pipeline operations and
 SQL-based Snowflake Native App setup. Attach the validation results and identify

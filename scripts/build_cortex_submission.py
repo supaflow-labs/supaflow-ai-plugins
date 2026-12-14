@@ -56,7 +56,7 @@ def cortex_skill(name: str) -> bytes:
         if name in LOCAL_PINS:
             guidance = (SOURCE / "local-host.md").read_text().strip()
         else:
-            guidance = ("In local CoCo CLI, route Python source authoring to `build-supaflow-connector` "
+            guidance = ("In local CoCo CLI, route Python connector authoring to `build-supaflow-connector` "
                         "and private Docker agent operations to `manage-supaflow-agent` before hosted onboarding. "
                         "In Snowsight or cloud sessions, give local CLI instructions without running host probes. "
                         "Route Snowflake Native App setup to `setup-supaflow-native-app`.")

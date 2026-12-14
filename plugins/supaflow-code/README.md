@@ -38,4 +38,4 @@ Local CLI authentication and selected-workspace state are independent of the hos
 
 From the repository root, run the packaging validator and `node --test scripts/test-supaflow-code.test.mjs`. Offline checks use fake executables and do not log into Supaflow or operate Docker. A real install, MCP discovery, and read-only workspace check in local Codex are still required before claiming live verification.
 
-See [the Supaflow CLI guide](https://www.supa-flow.io/docs/cli) for CLI prerequisites and configuration. Use the bundled build-supaflow-connector skill for Python SDK source development.
+See [the Supaflow CLI guide](https://www.supa-flow.io/docs/cli) for CLI prerequisites and configuration. Use the bundled build-supaflow-connector skill for Python SDK source and structured destination development. Check the installed CLI for the destination template and local suites before using them.

@@ -25,7 +25,7 @@ plugin also works with your other configured Supaflow execution environments.
 
 ## Develop a Python connector with local CoCo CLI
 
-Use `build-supaflow-connector` to scaffold, test, and build a Python source on the
+Use `build-supaflow-connector` to scaffold, test, and build a Python connector on the
 development machine. Use `manage-supaflow-agent` with the Supaflow CLI and Docker
 on the agent host to deploy the built artifact to a private Docker agent.
 Building and reading a wheel locally does not require an agent.
