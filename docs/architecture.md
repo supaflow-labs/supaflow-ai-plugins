@@ -32,7 +32,7 @@ experimental Cortex Agent integration remains separate.
 
 ## Packaging CLI guidance alongside MCP
 
-OpenAI ships one plugin with the hosted app, setup and pipeline skills, and CLI skills for standalone Python connector authoring and private agent management. All four skills are discoverable. Agent management additionally requires Docker access on the intended agent host. The connector skill checks local execution and CLI availability before creating files. Check template support for structured destinations and the installed Python packages for SDK suites before reporting coverage. Hosted operations use the app independently. The optional Supaflow Code edition provides the separate CLI-backed stdio server.
+OpenAI ships one plugin with the hosted app, setup and pipeline skills, and CLI skills for standalone Python connector authoring and private agent management. The OpenAI ZIP reads 18 skills and two references directly from the hosted Codex tree. The standalone Claude package mirrors this tree. See [shared skill synchronization](../vendors/openai/README.md#sync-the-public-skills). Agent management additionally requires Docker access on the intended agent host. The connector skill checks local execution and CLI availability before creating files. Check template support for structured destinations and the installed Python packages for SDK suites before reporting coverage. Hosted operations use the app independently. The optional Supaflow Code edition provides the separate CLI-backed stdio server.
 
 | Client | Package behavior |
 | --- | --- |

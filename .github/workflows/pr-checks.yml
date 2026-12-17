@@ -21,6 +21,30 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
+      - name: Resolve hosted skill counterpart
+        id: counterpart
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          PEER: supaflow-labs/supaflow-claude-plugin
+        run: |
+          # Paired PRs use matching branches in the two first-party repos.
+          # Otherwise compare with main. A failed lookup must fail the job.
+          refs=$(git ls-remote --heads "https://github.com/$PEER.git" "refs/heads/$BRANCH" refs/heads/main)
+          sha=$(awk -v ref="refs/heads/$BRANCH" '$2 == ref { print $1 }' <<< "$refs")
+          if [[ -z "$sha" ]]; then
+            sha=$(awk '$2 == "refs/heads/main" { print $1 }' <<< "$refs")
+          fi
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: supaflow-labs/supaflow-claude-plugin
+          ref: ${{ steps.counterpart.outputs.sha }}
+          path: .ci-peer
+          sparse-checkout: plugins/supaflow
+          persist-credentials: false
+      - name: Compare all hosted skills and references
+        run: git diff --no-index --exit-code -- plugins/supaflow/skills .ci-peer/plugins/supaflow/skills
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'

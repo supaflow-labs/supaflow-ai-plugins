@@ -90,11 +90,9 @@ class CortexSubmissionTests(unittest.TestCase):
         })
         self.assertEqual(self.files[NATIVE_SKILL], (SOURCE / NATIVE_SKILL).read_bytes())
         self.assertNotIn(NATIVE_SKILL, openai_source_files())
-        shared = ROOT / 'plugins/supaflow/skills'
-        self.assertEqual({p.name for p in shared.iterdir() if p.is_dir()}, {'setup', 'using-supaflow'})
         for name in ('setup', 'using-supaflow'):
             path = f'skills/{name}/SKILL.md'
-            shared = (ROOT / 'plugins/supaflow' / path).read_text().split('---\n', 2)[2]
+            shared = (SOURCE / path).read_text().split('---\n', 2)[2]
             if name == 'setup':
                 shared = shared.replace(
                     '[Supaflow workflow skill](../using-supaflow/SKILL.md)',
