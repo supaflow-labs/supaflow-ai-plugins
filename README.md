@@ -1,6 +1,8 @@
 # Supaflow AI plugins
 
-Packaging for hosted Supaflow integrations and local Supaflow Code workflows.
+Use [Supaflow Data](https://www.supa-flow.io) with ChatGPT, Codex, or Claude to build pipelines, run syncs, and investigate failed jobs.
+
+For hosted setup, choose [ChatGPT](https://www.supa-flow.io/agentic-data-pipelines/chatgpt-plugin) or [Claude](https://www.supa-flow.io/agentic-data-pipelines/claude-plugin). For Codex, [choose the hosted or local edition](#install-in-codex).
 
 The repository offers hosted Supaflow and a separate GitHub-installed Supaflow Code package for local Codex. Vendor-specific public submission material stays separate:
 
@@ -23,13 +25,15 @@ credentials are never accepted through chat or MCP tool input.
 
 ## Enable account access before connecting
 
-Access is off by default. An organization administrator or personal-account owner must select the intended account in [Supaflow Settings > API Keys](https://app.supa-flow.io/settings/api-keys), open **Permissions**, check **Enable API access**, and select the supported hosted application under **OAuth applications**: **ChatGPT** for the ChatGPT integration or **Claude** for the Claude integration. Click **Save changes**, review, then **Save access settings** before connecting. API keys are not required for hosted OAuth. Unknown or unchecked OAuth clients are denied; a different host is not automatically allowed because it uses MCP.
+Access is off by default. An organization administrator or personal-account owner must select the intended account, open [Settings > Admin > API Access](https://app.supa-flow.io/settings/api-access), and check **Enable API access**.
+
+Under **OAuth applications**, select **ChatGPT** for the ChatGPT integration or **Claude** for the Claude integration. Click **Save API Access Changes**, review the permissions, then click **Save access settings** before connecting. API keys are not required for hosted OAuth. Unknown or unchecked OAuth clients are denied; a different host is not automatically allowed because it uses MCP.
 
 Local Supaflow Code uses **Supaflow CLI** OAuth or **Allow API keys**, independently of hosted application selection. See the [API access guide](https://www.supa-flow.io/docs/settings/api-keys#enable-api-access-first). On denial, check account, administrator role and saved permissions before reconnecting; a connected label alone does not verify access. Do not enable access automatically. Native agents and OTP enrollment/recovery remain independent.
 
 ## Local agent boundary
 
-The hosted plugin includes guidance for private agents and Python connectors. These workflows require a shell on the intended machine and the Supaflow CLI. Agent management also requires Docker. The hosted MCP server cannot operate the local host. Agent, Docker, filesystem, process, and local log operations remain in `supaflow-cli` and its local stdio MCP server.
+The hosted plugin includes guidance for private agents and Python connectors. These workflows require a shell on the intended machine and the [Supaflow CLI](https://www.supa-flow.io/docs/cli). Agent management also requires Docker. The hosted MCP server cannot operate the local host. Agent, Docker, filesystem, process, and local log operations remain in `supaflow-cli` and its local stdio MCP server.
 
 ## Layout
 
