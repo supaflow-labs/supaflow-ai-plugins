@@ -15,16 +15,32 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE_NAME = "app-6abadf90c69881919b46c92f36bcfc99"
 MCP_URL = "https://app.supa-flow.io/mcp"
-HOSTED_SKILLS = {"using-supaflow", "setup"}
+HOSTED = ROOT / "plugins" / "supaflow"
+TASK_SKILLS = {
+    "setup", "check-job", "create-datasource", "create-pipeline", "create-schedule",
+    "delete-pipeline", "edit-datasource", "edit-pipeline", "explain-job-failure", "sync-pipeline",
+}
+HOSTED_SKILLS = TASK_SKILLS | {
+    "using-supaflow", "supaflow-setup", "supaflow-pipelines", "supaflow-datasources",
+    "supaflow-schedules", "supaflow-jobs",
+}
+REFERENCES = {"skills/using-supaflow/safety.md", "skills/using-supaflow/response-contracts.md"}
 CONNECTOR_SKILL = "build-supaflow-connector"
 LOCAL_SKILLS = {CONNECTOR_SKILL, "manage-supaflow-agent"}
 REQUIRED_SKILLS = HOSTED_SKILLS | LOCAL_SKILLS
-CONNECTOR_ROUTE = (
-    "\nFor building a new connector, follow the bundled "
-    "[connector development skill](../build-supaflow-connector/SKILL.md). "
-    "For private agent management and connector deployment, follow the bundled "
-    "[local agent skill](../manage-supaflow-agent/SKILL.md). Local CLI workflows require Supaflow CLI 0.11.0 or newer. Hosted tools handle control-plane operations.\n"
-)
+SKILL_FILES = {f"skills/{name}/SKILL.md" for name in REQUIRED_SKILLS} | REFERENCES
+HOSTED_FIELDS = {
+    "after_id", "completed_at", "completed_with_warning", "config_patch", "confirm_schema_reuse",
+    "copy_from_identifier", "cron_schedule", "datasource_id", "error_message", "execution_id",
+    "expires_in_seconds", "fully_qualified_name", "fully_qualified_source_object_name", "has_more",
+    "ingestion_status", "init_job_id", "job_id", "loading_status", "maintenance_active",
+    "object_count_returned", "object_count_total", "object_details", "object_preview_truncated",
+    "objects_preview", "organization_id", "pipeline_id", "plan_id", "refresh_job_id",
+    "results_available", "retry_after_ms", "schedule_id", "selection_required", "staging_status",
+    "target_id", "target_type", "test_job_id", "timed_out", "total_rows_destination",
+    "total_rows_source", "triggered_at", "user_id", "workspace_id", "with_fields",
+    "full_resync", "reset_target",
+}
 LANDING_URL = "https://www.supa-flow.io/agentic-data-pipelines/chatgpt-plugin"
 
 
@@ -32,10 +48,7 @@ def validate_bundle(files: dict[str, bytes]) -> dict:
     """Validate the final upload inventory, not just the source manifest."""
     if any(Path(name).is_absolute() or ".." in Path(name).parts for name in files):
         raise ValueError("Archive paths must stay inside the plugin")
-    allowed = {"plugin.json", "mcp.json", "assets/logo.png"} | {
-        f"skills/{name}/SKILL.md" for name in REQUIRED_SKILLS
-    }
-
+    allowed = {"plugin.json", "mcp.json", "assets/logo.png"} | SKILL_FILES
     if set(files) != allowed:
         raise ValueError("Public bundle must contain exactly the manifest, MCP config, logo, and required skills")
     for skill, pin in [(CONNECTOR_SKILL, "connector-skill.sha256"), ("manage-supaflow-agent", "agent-skill.sha256")]:
@@ -100,11 +113,18 @@ def validate_bundle(files: dict[str, bytes]) -> dict:
         frontmatter = yaml.safe_load(parts[1])
         if not isinstance(frontmatter, dict) or frontmatter.get("name") != name or not isinstance(frontmatter.get("description"), str) or not frontmatter["description"].strip():
             raise ValueError("Skill frontmatter must match its directory and describe when to use it")
-        if name in LOCAL_SKILLS:
-            continue  # Local CLI and SDK identifiers are outside the hosted MCP contract.
-        for tool in re.findall(r"`([a-z]+_[a-z_]+)`", parts[2]):
-            if tool not in tools and tool not in dbt_inputs and tool not in {"init_job_id", "selection_required", "test_job_id", "confirm_schema_reuse", "workspace_id", "organization_id", "pipeline_id", "after_id", "has_more", "with_fields", "retry_after_ms", "maintenance_active", "full_resync", "reset_target", "copy_from_identifier", "completed_with_warning", "timed_out"}:
-                raise ValueError(f"Skill references an unknown hosted tool: {tool}")
+        if name in TASK_SKILLS and not isinstance(frontmatter.get("argument-hint"), str):
+            raise ValueError(f"Missing task argument hint: {name}")
+        if "allowed-tools" in frontmatter:
+            raise ValueError(f"Unexpected tool preapproval: {name}")
+    for path in sorted(SKILL_FILES):
+        if Path(path).parent.name not in LOCAL_SKILLS:
+            body = files[path].decode().replace("no hosted `workspaces_select` operation", "")
+            for tool in re.findall(r"`([a-z]+_[a-z_]+)`", body):
+                if tool not in tools and tool not in dbt_inputs and tool not in HOSTED_FIELDS:
+                    raise ValueError(f"Skill references an unknown hosted tool: {tool}")
+        if files[path] != (HOSTED / path).read_bytes():
+            raise ValueError(f"Shared skill drift: {path}")
     return manifest
 
 
@@ -113,15 +133,14 @@ def source_files() -> dict[str, bytes]:
         name: (ROOT / "vendors" / "openai" / name).read_bytes()
         for name in ("plugin.json", "mcp.json")
     }
-    plugin = ROOT / "plugins" / "supaflow"
-    files["assets/logo.png"] = (plugin / "assets" / "logo.png").read_bytes()
-    for name in HOSTED_SKILLS:
-        path = f"skills/{name}/SKILL.md"
-        files[path] = (plugin / path).read_bytes()
-    files["skills/using-supaflow/SKILL.md"] += CONNECTOR_ROUTE.encode()
-    for name in LOCAL_SKILLS:
-        path = f"skills/{name}/SKILL.md"
-        files[path] = (ROOT / "vendors" / "openai" / path).read_bytes()
+    files["assets/logo.png"] = (HOSTED / "assets/logo.png").read_bytes()
+    paths = list((HOSTED / "skills").rglob("*"))
+    if any(p.is_symlink() for p in paths):
+        raise ValueError("Hosted skills cannot reference external files through symlinks")
+    skills = {p.relative_to(HOSTED).as_posix(): p for p in paths if p.is_file()}
+    if set(skills) != SKILL_FILES:
+        raise ValueError("Hosted Codex skill inventory differs from the public package")
+    files.update({name: skills[name].read_bytes() for name in sorted(skills)})
     return files
 
 

@@ -6,7 +6,7 @@ The repository offers hosted Supaflow and a separate GitHub-installed Supaflow C
 
 | Target                  | Packaging                                                                 |
 | ----------------------- | ------------------------------------------------------------------------- |
-| ChatGPT / Codex         | `.codex-plugin/plugin.json`, registered OpenAI app binding, and shared skill |
+| ChatGPT / Codex         | `.codex-plugin/plugin.json`, registered OpenAI app binding, and [shared skills](vendors/openai/README.md#sync-the-public-skills) |
 | Local Codex            | `plugins/supaflow-code`: portable manifest, local stdio MCP, local workflow skills and setup checks |
 | Claude                  | `.claude-plugin/plugin.json`, shared skill, and `.mcp.json`               |
 | Snowflake Cortex Code CLI | Hosted OAuth candidate assembled from shared skills; [design and submission](vendors/snowflake/cortex-code/DESIGN.md) |
@@ -29,7 +29,7 @@ Local Supaflow Code uses **Supaflow CLI** OAuth or **Allow API keys**, independe
 
 ## Local agent boundary
 
-The Supaflow agent is always local or customer-hosted. This repository does not package agent installation or lifecycle commands into the hosted plugin. Agent, Docker, filesystem, process, and local log operations remain in `supaflow-cli` and its local stdio MCP server.
+The hosted plugin includes guidance for private agents and Python connectors. These workflows require a shell on the intended machine and the Supaflow CLI. Agent management also requires Docker. The hosted MCP server cannot operate the local host. Agent, Docker, filesystem, process, and local log operations remain in `supaflow-cli` and its local stdio MCP server.
 
 ## Layout
 
@@ -56,7 +56,7 @@ Then validate the Codex plugin package with the current OpenAI plugin validator 
 
 For CoCo, follow [the build and submission checklist](vendors/snowflake/cortex-code/SUBMISSION.md).
 The builder emits a self-contained directory and ZIP, excludes other providers'
-bindings, and adapts the shared hosted skills with CoCo catalog metadata without
+bindings, and adapts its dedicated hosted workflows with CoCo catalog metadata without
 editing the ChatGPT/Claude sources. Draft artifacts cannot be released
 without a dedicated registered public client ID and the live OAuth checks.
 

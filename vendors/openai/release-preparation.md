@@ -1,5 +1,9 @@
 # Supaflow public skills update
 
+## Version 1.3.7 shared workflows
+
+Compare the hosted Claude checkout with the [public package](README.md#sync-the-public-skills) before upload. Verify read-only onboarding, schedule approval, failed-job diagnosis, and pipeline planning in a fresh draft session. The offline checks cover package content and routing only.
+
 ## Version 1.3.6 project reuse
 
 The hosted skill refreshes the project list after a destination becomes active and matches existing pipeline projects by destination ID. Verify the [offline project reuse trials](../../docs/skill-behavior-tests.md) before submission.

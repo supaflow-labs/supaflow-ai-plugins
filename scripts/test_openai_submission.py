@@ -8,7 +8,8 @@ import unittest
 from pathlib import Path
 from zipfile import ZipFile
 
-from build_openai_submission import build, source_files, validate_bundle
+from build_openai_submission import ROOT, build, source_files, validate_bundle
+from sync_hosted_skills import sync
 
 
 class SubmissionBundleTests(unittest.TestCase):
@@ -31,7 +32,62 @@ class SubmissionBundleTests(unittest.TestCase):
                 self.assertIn(b"../build-supaflow-connector/SKILL.md", files["skills/using-supaflow/SKILL.md"])
                 self.assertIn(b"../manage-supaflow-agent/SKILL.md", files["skills/using-supaflow/SKILL.md"])
                 self.assertIn("skills/manage-supaflow-agent/SKILL.md", files)
-                self.assertEqual(validate_bundle(files)["version"], "1.3.6")
+                self.assertEqual(validate_bundle(files)["version"], "1.3.7")
+
+    def test_zip_matches_hosted_codex_tree(self):
+        hosted = ROOT / "plugins/supaflow"
+        with tempfile.TemporaryDirectory() as directory:
+            with ZipFile(build(Path(directory))) as archive:
+                actual = {p: archive.read(p) for p in archive.namelist() if p.startswith("skills/")}
+            expected = {p.relative_to(hosted).as_posix(): p.read_bytes()
+                        for p in (hosted / "skills").rglob("*") if p.is_file()}
+            self.assertEqual(actual.keys(), expected.keys())
+            for path, data in expected.items():
+                self.assertEqual(actual[path], data, path)
+
+    def test_cross_checkout_drift_is_detected_without_writing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            claude = Path(directory)
+            hosted = claude / "plugins/supaflow"
+            (hosted / ".claude-plugin").mkdir(parents=True)
+            (hosted / ".claude-plugin/plugin.json").write_text("{}")
+            sync(claude, write=True)
+            sync(claude)
+            task = hosted / "skills/create-pipeline/SKILL.md"
+            task.write_bytes(task.read_bytes() + b"unexpected change")
+            with self.assertRaisesRegex(ValueError, "Shared skill drift.*create-pipeline"):
+                sync(claude)
+            self.assertTrue(task.read_bytes().endswith(b"unexpected change"))
+            task.unlink()
+            with self.assertRaisesRegex(ValueError, "Shared skill drift"):
+                sync(claude)
+            sync(claude, write=True)
+            (hosted / "skills/extra.md").write_text("unexpected")
+            with self.assertRaisesRegex(ValueError, "Unexpected Claude files"):
+                sync(claude)
+
+    def test_shared_task_routes_and_authorization(self):
+        for name in ("check-job", "create-datasource", "create-pipeline", "create-schedule",
+                     "delete-pipeline", "edit-datasource", "edit-pipeline", "explain-job-failure",
+                     "sync-pipeline"):
+            task = self.files[f"skills/{name}/SKILL.md"]
+            self.assertIn(b"../using-supaflow/SKILL.md", task)
+            self.assertIn(b"../using-supaflow/safety.md", task)
+            self.assertIn(b"workspace_id", task)
+        self.assertIn(b"read-only", self.files["skills/setup/SKILL.md"])
+        self.assertIn(b"explicit final approval", self.files["skills/create-schedule/SKILL.md"])
+        self.assertIn(b"explicit confirmation immediately before", self.files["skills/delete-pipeline/SKILL.md"])
+
+    def test_tasks_and_references_cannot_drift(self):
+        for path in ("skills/create-schedule/SKILL.md", "skills/using-supaflow/safety.md",
+                     "skills/using-supaflow/response-contracts.md"):
+            with self.subTest(path=path):
+                changed = {**self.files, path: self.files[path] + b"extra instructions"}
+                with self.assertRaisesRegex(ValueError, "Shared skill drift"):
+                    validate_bundle(changed)
+                del changed[path]
+                with self.assertRaises(ValueError):
+                    validate_bundle(changed)
 
     def test_onboarding_reference_resolves_to_a_packaged_skill(self):
         manifest = validate_bundle(self.files)
@@ -42,8 +98,8 @@ class SubmissionBundleTests(unittest.TestCase):
             validate_bundle(self.files)
 
     def test_packaged_monitoring_contract_includes_all_terminal_states(self):
-        skill = self.files["skills/using-supaflow/SKILL.md"].decode()
-        terminal_clause = re.search(r"Terminal job states are: ([^.]+)\.", skill)
+        skill = self.files["skills/supaflow-jobs/SKILL.md"].decode()
+        terminal_clause = re.search(r"Terminal states are ([^.]+)\.", skill)
         self.assertIsNotNone(terminal_clause)
         self.assertEqual(set(re.findall(r"`([^`]+)`", terminal_clause.group(1))), {
             "completed", "completed_with_warning", "failed", "cancelled", "skipped", "timed_out",
@@ -130,11 +186,11 @@ class SubmissionBundleTests(unittest.TestCase):
             validate_bundle(self.files)
 
     def test_unknown_hosted_tool_is_rejected(self):
-        for name in ("setup", "using-supaflow"):
+        for name in ("setup", "using-supaflow", "create-schedule"):
             with self.subTest(skill=name):
                 self.files = source_files()
                 self.files[f"skills/{name}/SKILL.md"] += b'\nCall `agents_install`.\n'
-                with self.assertRaises(ValueError):
+                with self.assertRaisesRegex(ValueError, "unknown hosted tool"):
                     validate_bundle(self.files)
 
     def test_listing_limits_and_required_support_url(self):

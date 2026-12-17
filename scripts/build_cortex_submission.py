@@ -37,8 +37,8 @@ def development_url(url: str) -> str:
 
 
 def cortex_skill(name: str) -> bytes:
-    """Apply CoCo catalog metadata without editing provider-neutral skill sources."""
-    shared = ROOT / "plugins/supaflow/skills" / name / "SKILL.md"
+    """Keep the five-skill CoCo package independent of Claude and ChatGPT routing."""
+    shared = SOURCE / "skills" / name / "SKILL.md"
     if name in LOCAL_PINS:
         vendor = ROOT / "vendors/openai"
         shared = vendor / "skills" / name / "SKILL.md"
