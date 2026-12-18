@@ -5,7 +5,7 @@ description: Use Supaflow's hosted MCP connection to discover datasources, build
 
 # Supaflow hosted workflows
 
-For hosted workspace operations, use only the hosted Supaflow connection at `https://app.supa-flow.io/mcp`. Hosted workflows in Claude, ChatGPT and Codex require no local executable. Jobs run on eligible private agents or Supaflow infrastructure. Local CLI workflows require Supaflow CLI 0.11.0 or newer. For Python connector development or private-agent operations, route directly to the bundled local skill before the hosted connection gate. Follow that skill’s intended-host capability checks.
+For hosted workspace operations, use only the hosted Supaflow connection at `https://app.supa-flow.io/mcp`. Hosted workflows in Claude, ChatGPT and Codex require no local executable. Jobs run on eligible private agents or Supaflow infrastructure. For Python connector development or private-agent operations, route directly to the bundled local skill before the hosted connection gate. Follow that skill’s intended-host capability checks.
 
 ## Connection and workspace gate
 

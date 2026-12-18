@@ -32,7 +32,7 @@ class SubmissionBundleTests(unittest.TestCase):
                 self.assertIn(b"../build-supaflow-connector/SKILL.md", files["skills/using-supaflow/SKILL.md"])
                 self.assertIn(b"../manage-supaflow-agent/SKILL.md", files["skills/using-supaflow/SKILL.md"])
                 self.assertIn("skills/manage-supaflow-agent/SKILL.md", files)
-                self.assertEqual(validate_bundle(files)["version"], "1.3.8")
+                self.assertEqual(validate_bundle(files)["version"], "1.3.9")
 
     def test_zip_matches_hosted_codex_tree(self):
         hosted = ROOT / "plugins/supaflow"

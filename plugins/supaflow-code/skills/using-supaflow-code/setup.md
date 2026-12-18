@@ -4,7 +4,8 @@ Use the local Codex executor on the intended machine. Respect host permissions a
 
 ## Local capabilities
 
-- Require CLI 0.11.0+ from the current stdio handshake `serverInfo.version`, a local setup check or `supaflow --version`. For terminal execution also verify Node.js 18+ with `node --version`. Stop if unverified. Never install or upgrade Node automatically. If the CLI is missing or outdated, offer `npm install -g @getsupaflow/cli` and wait for explicit approval before running it.
+- Require Supaflow CLI 0.13.0+ for the selected interface. For stdio MCP, check `server/discover` metadata (`_meta["io.modelcontextprotocol/serverInfo"].version`), the legacy handshake (`serverInfo.version`) or the current local setup check. For terminal commands verify Node.js 20+ and the CLI with `node --version` and `supaflow --version`. Stop if unverified.
+- Never install or upgrade Node automatically. If the CLI is missing or outdated, offer `npm install -g "@getsupaflow/cli@>=0.13.0"` and wait for explicit approval before running it. Recheck after installation.
 - Check the exact capability, especially `agent_upgrade` or `jobs_cancel`. An older MCP process may need a fresh session. For duplicate local registrations, ask which to keep. Never silently delete one or change approval settings.
 - For diagnostics, `node <plugin-root>/scripts/check-setup.mjs` reports local readiness flags without secrets. Resolve the installed root. Add `--agent` only for an agent request. Resolve any relevant failure before continuing. This helper cannot verify remote access.
 

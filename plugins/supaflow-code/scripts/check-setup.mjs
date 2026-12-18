@@ -8,7 +8,7 @@ const invoke = (command, args) => spawnSync(command, args, {
 })
 
 function versionAtLeast(value, minimum) {
-  const match = /^v?(\d+)\.(\d+)\.(\d+)(?:\s|$)/.exec(value.trim())
+  const match = /^v?(\d+)\.(\d+)\.(\d+)$/.exec(value.trim())
   if (!match) return false
   const actual = match.slice(1).map(Number)
   for (let i = 0; i < 3; i++) {
@@ -23,10 +23,10 @@ export function checkSetup({ run = invoke, agent = false } = {}) {
     try { return run(command, args) } catch { return { status: null } }
   }
   const node = check('node', ['--version'])
-  const nodeReady = node.status === 0 && versionAtLeast(node.stdout || '', [18, 0, 0])
+  const nodeReady = node.status === 0 && versionAtLeast(node.stdout || '', [20, 0, 0])
   if (!nodeReady) issues.push('NODE_UNAVAILABLE_OR_UNSUPPORTED')
   const cli = check('supaflow', ['--version'])
-  const cliReady = cli.status === 0 && versionAtLeast(cli.stdout || '', [0, 11, 0])
+  const cliReady = cli.status === 0 && versionAtLeast(cli.stdout || '', [0, 13, 0])
   if (!cliReady) issues.push('CLI_UNAVAILABLE_OR_UNSUPPORTED')
   let credentialsConfigured = false
   let workspaceSelected = false
