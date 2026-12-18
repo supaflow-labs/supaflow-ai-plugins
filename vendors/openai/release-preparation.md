@@ -1,6 +1,8 @@
 # Supaflow public skills update
 
-## Version 1.3.9 local prerequisites
+## Version 1.3.9 listing and prerequisites
+
+In the saved update, check the Supaflow Data title, retro cube and all three starter prompts. Inspect the linked app card separately. Keep the existing app binding and verify that the first prompt checks workspaces and available connections without changing anything. Test setup with ChatGPT disabled and enabled under **Settings > Admin > API Access** in an approved test account.
 
 Verify that hosted setup still works without a CLI. In a session with local execution, check that the optional connector and private-agent workflows explain missing prerequisites before any local changes.
 

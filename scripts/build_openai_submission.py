@@ -131,9 +131,8 @@ def validate_bundle(files: dict[str, bytes]) -> dict:
 def source_files() -> dict[str, bytes]:
     files = {
         name: (ROOT / "vendors" / "openai" / name).read_bytes()
-        for name in ("plugin.json", "mcp.json")
+        for name in ("plugin.json", "mcp.json", "assets/logo.png")
     }
-    files["assets/logo.png"] = (HOSTED / "assets/logo.png").read_bytes()
     paths = list((HOSTED / "skills").rglob("*"))
     if any(p.is_symlink() for p in paths):
         raise ValueError("Hosted skills cannot reference external files through symlinks")

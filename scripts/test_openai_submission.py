@@ -32,7 +32,19 @@ class SubmissionBundleTests(unittest.TestCase):
                 self.assertIn(b"../build-supaflow-connector/SKILL.md", files["skills/using-supaflow/SKILL.md"])
                 self.assertIn(b"../manage-supaflow-agent/SKILL.md", files["skills/using-supaflow/SKILL.md"])
                 self.assertIn("skills/manage-supaflow-agent/SKILL.md", files)
-                self.assertEqual(validate_bundle(files)["version"], "1.3.9")
+                manifest = validate_bundle(files)
+                self.assertEqual(manifest["version"], "1.3.9")
+                listing = manifest["extensions"]["com.openai"]["interface"]
+                self.assertEqual(listing["displayName"], "Supaflow Data")
+                self.assertEqual(listing["developerName"], "Supaflow, LLC")
+                self.assertEqual(listing["shortDescription"], "Build data pipelines with AI")
+                self.assertIn("your infrastructure", listing["longDescription"])
+                self.assertIn("Orders API", listing["longDescription"])
+                self.assertIn("workspaces", listing["defaultPrompt"][0])
+                self.assertIn("connections", listing["defaultPrompt"][0])
+                for prompt in listing["defaultPrompt"]:
+                    self.assertNotRegex(prompt, r"(?i)\b(CLI|Docker|shell)\b")
+                self.assertEqual(files["assets/logo.png"], (ROOT / "vendors/openai/assets/logo.png").read_bytes())
 
     def test_zip_matches_hosted_codex_tree(self):
         hosted = ROOT / "plugins/supaflow"
@@ -116,7 +128,11 @@ class SubmissionBundleTests(unittest.TestCase):
     def test_setup_owns_account_guidance_and_links_shared_workspace_rules(self):
         setup = self.files["skills/setup/SKILL.md"].decode()
         entry = self.files["skills/using-supaflow/SKILL.md"].decode()
-        self.assertIn("Enable API access", setup)
+        self.assertIn("https://app.supa-flow.io/settings/api-access", setup)
+        self.assertNotIn("https://app.supa-flow.io/settings/api-keys", setup)
+        for label in ("Enable API access", "OAuth applications", "ChatGPT", "Claude"):
+            self.assertIn(f"**{label}**", setup)
+        self.assertLess(setup.index("Save API Access Changes"), setup.index("Save access settings"))
         self.assertNotIn("Enable API access", entry)
         self.assertIn("../setup/SKILL.md#enable-hosted-access-before-connecting", entry)
         self.assertIn("../using-supaflow/SKILL.md#connection-and-workspace-gate", setup)
