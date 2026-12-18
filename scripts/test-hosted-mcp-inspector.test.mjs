@@ -7,7 +7,7 @@ import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { createInspectorClient } from './hosted-mcp-inspector-client.mjs';
-import { checkToolScopes, McpRetryableError, runLiveParity } from './test-hosted-mcp-oauth.mjs';
+import { checkCatalog, checkHostedIdentity, checkToolScopes, createMcpClient, McpRetryableError, runLiveParity } from './test-hosted-mcp-oauth.mjs';
 
 const result = { content: [{ type: 'text', text: 'private response' }], structuredContent: { private: 'private response' } };
 const options = { clientId: 'public-test-client', binary: '/test/inspector' };
@@ -66,6 +66,17 @@ test('does not replay ambiguous writes or expose subprocess errors', async () =>
   assert.equal(client.invoked.size, 0);
 });
 
+test('reports missing Inspector login without printing the authorization prompt', async () => {
+  const client = createInspectorClient('https://app.test/mcp', { ...options,
+    execute: async () => { throw { code: 3, stderr: JSON.stringify({
+      error: { code: 'auth_required', message: 'private login URL' },
+    }) }; },
+  });
+  await assert.rejects(client.rpc('tools/list'), error =>
+    error.message.includes('stored OAuth login') && !error.message.includes('private'));
+  assert.equal(client.invoked.size, 0);
+});
+
 test('rejects CLI errors, nonzero exits and malformed success results', async () => {
   for (const execute of [
     async () => ({stdout:JSON.stringify({error:{message:'private text'}})}),
@@ -121,21 +132,138 @@ test('live lifecycle refuses writes without both opt-ins and validates fixture s
   } finally {process.env=original;}
 });
 
+const contract = JSON.parse(await readFile(new URL('../contracts/hosted-tools.json', import.meta.url), 'utf8'));
+const destructive = ['dbt_run'];
+function fixtureTools() {
+  return contract.tools.map(name => {
+    const required = contract.dbtRequiredFields[name] ?? [];
+    const fields = [...required, ...(contract.dbtCommandOptionalFields[name] ?? [])];
+    const readOnlyHint = !destructive.includes(name);
+    return {
+      name,
+      inputSchema: { type: 'object', required, additionalProperties: false,
+        properties: Object.fromEntries(fields.map(field => [field, {}])) },
+      annotations: { readOnlyHint, destructiveHint: !readOnlyHint },
+      _meta: { securitySchemes: [{ type: 'oauth2', scopes: ['user:org:read', readOnlyHint ? 'supaflow:read' : 'supaflow:write'] }] },
+    };
+  });
+}
+
+test('checks advertised destructive annotations and command-specific dbt options', () => {
+  const tools = fixtureTools();
+  const run = tools.find(tool => tool.name === 'dbt_run');
+  const verify = () => checkCatalog(tools, contract, 'inspector', destructive);
+  verify();
+  run.annotations.destructiveHint = false;
+  assert.throws(verify, /Destructive annotations/);
+  run.annotations.destructiveHint = true;
+  run.inputSchema.additionalProperties = true;
+  assert.throws(verify, /Command options/);
+  run.inputSchema.additionalProperties = false;
+  run.inputSchema.properties.command = {};
+  assert.throws(verify, /Command options/);
+  delete run.inputSchema.properties.command;
+  delete run.inputSchema.properties.full_refresh;
+  assert.throws(verify, /Command options/);
+  const missing = fixtureTools();
+  delete missing[0].annotations.destructiveHint;
+  assert.throws(() => checkCatalog(missing, contract, 'inspector', destructive), /Invalid destructive/);
+});
+
+const workspace = { id: 'w', name: 'private workspace', apiName: null, environment: 'dev', accessLevel: 'viewer' };
+const account = { authenticated: true, user_id: 'private user', organization_id: 'org_fixture',
+  organization_name: 'private org', workspaces: [workspace] };
+const reply = data => ({ structuredContent: data, content: [{ type: 'text', text: JSON.stringify(data) }] });
+
+test('identity accepts personal accounts, missing org names and reordered workspace lists', async () => {
+  for (const auth of [
+    { ...account, organization_id: null, organization_name: null, workspaces: [] },
+    { ...account, organization_name: null },
+    { ...account, workspaces: [workspace, { ...workspace, id: 'second' }] },
+  ]) {
+    const calls = [];
+    await checkHostedIdentity({ async callTool(name) {
+      calls.push(name);
+      return reply(name === 'auth_status' ? auth : { workspaces: [...auth.workspaces].reverse() });
+    } }, fixtureTools());
+    assert.deepEqual(calls, ['auth_status', 'workspaces_list']);
+  }
+});
+
+test('identity fails closed before further calls without leaking malformed account data', async () => {
+  const calls = [];
+  const tools = fixtureTools();
+  for (const bad of [
+    { ...account, authenticated: false }, { ...account, user_id: ' ' },
+    { ...account, organization_id: null }, { ...account, organization_name: undefined },
+    { ...account, token: 'private' }, { ...account, workspaces: [workspace, workspace] },
+    { ...account, workspaces: [{ ...workspace, token: 'private' }] },
+  ]) {
+    calls.length = 0;
+    await assert.rejects(checkHostedIdentity({ async callTool(name) {
+      calls.push(name);
+      return reply(bad);
+    } }, tools), error => !error.message.includes('private'));
+    assert.deepEqual(calls, ['auth_status']);
+  }
+  await assert.rejects(checkHostedIdentity({ callTool: () => ({
+    ...reply(account), content: [{ type: 'text', text: 'private' }],
+  }) }, tools), /Unexpected identity response from auth_status$/);
+  await assert.rejects(checkHostedIdentity({ callTool: name =>
+    reply(name === 'auth_status' ? account : { workspaces: [] }) }, tools), /disagree/);
+  tools.find(tool => tool.name === 'workspaces_list').annotations.readOnlyHint = false;
+  await assert.rejects(checkHostedIdentity({ callTool: () => assert.fail('must not call') }, tools), /read-only/);
+});
+
+test('direct identity checks suppress tool error text and malformed JSON fragments', async t => {
+  const client = createMcpClient('https://app.test/mcp', { accessToken: () => 'fixture' });
+  const fetch = t.mock.method(globalThis, 'fetch');
+  for (const body of [
+    JSON.stringify({ result: { isError: true, content: [{ type: 'text', text: 'private account' }] } }),
+    'private account, invalid JSON',
+  ]) {
+    fetch.mock.mockImplementation(async () => new Response(body));
+    await assert.rejects(checkHostedIdentity(client, fixtureTools()),
+      { message: 'Identity request failed for auth_status' });
+  }
+  assert.equal(fetch.mock.callCount(), 2);
+});
+
 test('shared entrypoint selects Inspector and emits incomplete coverage for a read-only run', async () => {
   const dir=await mkdtemp(join(tmpdir(),'inspector-entry-test-'));
   try {
-    const contract=JSON.parse(await readFile(new URL('../contracts/hosted-tools.json',import.meta.url),'utf8'));
-    const tools=contract.tools.map(name=>({name,inputSchema:{type:'object',required:contract.dbtRequiredFields[name] ?? []},annotations:{readOnlyHint:true},securitySchemes:[{type:'oauth2',scopes:['user:org:read','supaflow:read']}],_meta:{securitySchemes:[{type:'oauth2',scopes:['user:org:read','supaflow:read']}]}}));
+    const tools = fixtureTools();
     const binary=join(dir,'inspector');
-    await writeFile(binary,'#!/usr/bin/env node\nif(!process.argv.includes("--stored-auth-only"))process.exit(2);\nconsole.log('+JSON.stringify(JSON.stringify({result:{tools}}))+');\n',{mode:0o700});
+    const fixture = join(dir, 'destructive.json');
+    await writeFile(fixture, JSON.stringify(destructive));
+    await writeFile(binary, `#!/usr/bin/env node
+      if (!process.argv.includes('--stored-auth-only')) process.exit(2);
+      const replies = ${JSON.stringify({ auth_status: reply(account), workspaces_list: reply({ workspaces: account.workspaces }) })};
+      const value = process.argv.includes('tools/list') ? ${JSON.stringify({tools})}
+        : replies[process.argv[process.argv.indexOf('--tool-name') + 1]];
+      if (!value) process.exit(1);
+      console.log(JSON.stringify({result: value}));
+    `, { mode: 0o700 });
     const report=join(dir,'report.json');
     const env={...process.env,SUPAFLOW_MCP_TEST_CLIENT:'inspector',SUPAFLOW_INSPECTOR_BIN:binary,SUPAFLOW_OAUTH_CLIENT_ID:'public-fixture',SUPAFLOW_MCP_URL:'https://app.test/mcp',SUPAFLOW_OAUTH_ONLY:'true',SUPAFLOW_MCP_TEST_REPORT:report};
     delete env.SUPAFLOW_OAUTH_REDIRECT_URI;
+    delete env.SUPAFLOW_IDENTITY_ONLY;
+    env.SUPAFLOW_DESTRUCTIVE_TOOLS_CONTRACT = fixture;
     const {stdout}=await promisify(execFile)(process.execPath,[fileURLToPath(new URL('./test-hosted-mcp-oauth.mjs',import.meta.url))],{env});
     assert.ok(stdout.includes(`PASS tools/list count=${tools.length}`));
     const saved=JSON.parse(await readFile(report,'utf8'));
     assert.equal(saved.status,'incomplete');
     assert.equal(saved.missing_tools.length,tools.length);
+    delete env.SUPAFLOW_OAUTH_ONLY;
+    env.SUPAFLOW_IDENTITY_ONLY = 'true';
+    env.SUPAFLOW_DBT_SDLC = 'true';
+    const verified = await promisify(execFile)(process.execPath,
+      [fileURLToPath(new URL('./test-hosted-mcp-oauth.mjs',import.meta.url))], {env});
+    const raw = await readFile(report, 'utf8');
+    const identityReport = JSON.parse(raw);
+    assert.equal(identityReport.status, 'incomplete');
+    assert.deepEqual(identityReport.calls.map(call => call.tool), ['auth_status', 'workspaces_list']);
+    assert.doesNotMatch(verified.stdout + verified.stderr + raw, /private/);
   } finally {await rm(dir,{recursive:true,force:true});}
 });
 
