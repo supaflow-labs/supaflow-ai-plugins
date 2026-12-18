@@ -9,6 +9,17 @@ const root = fileURLToPath(new URL('../plugins/supaflow-code/', import.meta.url)
 const json = name => JSON.parse(readFileSync(resolve(root, name), 'utf8'))
 const auth = { authenticated: true, workspace_id: 'fixture-workspace' }
 
+test('local login uses CLI OAuth and reserves the API Keys page for creating keys', () => {
+  const guide = readFileSync(resolve(root, 'README.md'), 'utf8')
+  const access = guide.indexOf('https://app.supa-flow.io/settings/api-access')
+  const keys = guide.indexOf('https://app.supa-flow.io/settings/api-keys')
+  assert.ok(access >= 0 && keys > access)
+  const grants = guide.slice(access, keys)
+  assert.match(grants, /OAuth applications/)
+  assert.match(grants, /\*\*Supaflow CLI\*\*/)
+  assert.match(grants, /Allow API keys.*Save API Access Changes.*Save access settings/)
+})
+
 function fixture(overrides = {}) {
   const calls = []
   const results = {

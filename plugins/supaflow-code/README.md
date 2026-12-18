@@ -4,9 +4,9 @@ GitHub-installed local CLI workflows and CLI-backed stdio MCP. Use the separate 
 
 ## Enable access before local login
 
-An organization administrator or personal-account owner must select the intended account in [Supaflow Settings > API Keys](https://app.supa-flow.io/settings/api-keys), open **Permissions**, check **Enable API access** and **Supaflow CLI** under **OAuth applications**, then click **Save changes**, review, and **Save access settings**. Access is off by default; administrator status alone does not enable it. API keys are not required for browser OAuth.
+An organization administrator or personal-account owner must select the intended account and open [Settings > Admin > API Access](https://app.supa-flow.io/settings/api-access). Check **Enable API access**. For browser login, select **Supaflow CLI** under **OAuth applications**. For key-based access, select **Allow API keys** instead. Click **Save API Access Changes**, review the permissions, then click **Save access settings**. Access is off by default, including for administrators. Browser OAuth does not require an API key.
 
-For explicitly chosen key-based/headless use, enable **Allow API keys** instead and create a key in the **Keys** tab. Existing keys need this permission too. Local stdio MCP reuses the CLI's login and access settings; selecting hosted **Claude** or **ChatGPT** does not authorize this local path. A key can still be used by the CLI when CLI OAuth is unchecked.
+To create a key after granting key-based access, open [Settings > API Keys](https://app.supa-flow.io/settings/api-keys). Existing keys also need this permission. Local stdio MCP reuses the CLI login. Selecting hosted **Claude** or **ChatGPT** does not authorize local access. Key-based login works independently of CLI OAuth.
 
 On access denial, have the user or their administrator check the active account and saved permissions before reconnecting. Never change access settings automatically, request credentials in chat, or switch authentication methods to work around a denial. Existing agent identities and dashboard-issued OTP enrollment/recovery remain independent of these settings; CLI-managed operations still need permitted CLI authentication. See the [API access guide](https://www.supa-flow.io/docs/settings/api-keys#enable-api-access-first).
 
