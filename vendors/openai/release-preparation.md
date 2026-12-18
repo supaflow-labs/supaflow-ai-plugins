@@ -1,5 +1,9 @@
 # Supaflow public skills update
 
+## Version 1.3.8 onboarding and agent guidance
+
+Verify that the onboarding entry opens `setup` and lists connections only after verifying the account and workspace. Confirm that agent removal waits for a separate reply after showing the target and impact. Use a mock agent for this check.
+
 ## Version 1.3.7 shared workflows
 
 Compare the hosted Claude checkout with the [public package](README.md#sync-the-public-skills) before upload. Verify read-only onboarding, schedule approval, failed-job diagnosis, and pipeline planning in a fresh draft session. The offline checks cover package content and routing only.

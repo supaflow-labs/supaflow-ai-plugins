@@ -7,27 +7,20 @@ description: Use Supaflow's hosted MCP connection to discover datasources, build
 
 For hosted workspace operations, use only the hosted Supaflow connection at `https://app.supa-flow.io/mcp`. Hosted workflows in Claude, ChatGPT and Codex require no local executable. Jobs run on eligible private agents or Supaflow infrastructure. Local CLI workflows require Supaflow CLI 0.11.0 or newer. For Python connector development or private-agent operations, route directly to the bundled local skill before the hosted connection gate. Follow that skill’s intended-host capability checks.
 
-## Enable hosted access before connecting
-
-An organization administrator or personal-account owner must select the intended account in [Supaflow Settings > API Keys](https://app.supa-flow.io/settings/api-keys), open **Permissions**, check **Enable API access**, and select the current host under **OAuth applications** (**Claude** for Claude or **ChatGPT** for ChatGPT or its registered app in Codex). Click **Save changes**, review the permissions, then **Save access settings** before connecting or retrying OAuth. API keys are not required. Access is off by default, including for administrators; a connected-account label alone does not prove tool access.
-
-If access is denied, check the active Supaflow account and saved permissions before reconnecting. Do not automatically enable access, substitute CLI authentication, or request secrets in chat. See the [API access guide](https://www.supa-flow.io/docs/settings/api-keys#enable-api-access-first). Native agents and OTP enrollment/recovery are unaffected by these flags.
-
 ## Connection and workspace gate
 
-1. Discover the available tools belonging to the connected Supaflow server. Tool names in these files are unprefixed operation names; use the actual names exposed by the host, which may add a connector or plugin namespace. Do not invent tool names or use another account's connection.
-2. Call `auth_status`. Read the returned `authenticated`, `user_id`, `organization_id`, and `workspaces`. A null `organization_id` is valid for a personal tenant; do not reject it or treat it as a different user's account.
-3. If the connection is missing or unauthorized, stop and ask the user to connect or reconnect Supaflow through the host's connector UI and complete OAuth. Do not substitute a local process, use terminal authentication, or install anything.
-4. Call `workspaces_list` when the workspace has not been identified. Use the sole matching workspace when unambiguous; otherwise ask the user to choose. Resolve its actual ID from the current response, not an earlier account's chat history.
-5. Pass that `workspace_id` explicitly on every workspace-scoped call. There is no hosted `workspaces_select` operation and no implicit local selected-workspace state. `auth_status` and `workspaces_list` do not take a workspace ID.
-6. After reconnecting or changing accounts, rerun this gate. Keep the OAuth identity, selected workspace, and returned resource IDs together; never reuse IDs from another tenant.
+Use the connected server's actual tool names, including any host prefix. For onboarding or identity questions, follow [setup](../setup/SKILL.md). For routine operations, `workspaces_list` already returns the authenticated account's accessible workspaces. A separate `auth_status` call is unnecessary unless you need to verify who is signed in.
+
+1. Before any workspace-scoped call, resolve one intended workspace from the current connection's `workspaces_list` result. If several choices fit, show their names and IDs, ask the user to choose and stop. Never search multiple workspaces for a match.
+2. Pass the resolved `workspace_id` explicitly on every scoped call. Hosted tools have no implicit selected workspace. After reconnecting or changing accounts, discard cached IDs and resolve the workspace again.
+3. If connection, access or target verification fails, stop. Follow the [hosted access guidance](../setup/SKILL.md#enable-hosted-access-before-connecting). Never switch accounts or substitute terminal authentication to work around a denial.
 
 ## Route the request
 
 | Request | Skill |
 | --- | --- |
 | Author or test dbt models, manage branches or publish changes | See “Author and test a dbt model” below |
-| Get started, connect/reconnect, choose a workspace, or check setup readiness | [supaflow-setup](../supaflow-setup/SKILL.md) |
+| Get started, connect/reconnect, choose a workspace, or check setup readiness | [setup](../setup/SKILL.md) |
 | Build or test a Python source or structured destination | [build-supaflow-connector](../build-supaflow-connector/SKILL.md) |
 | Manage a private Docker agent or deploy a built connector | [manage-supaflow-agent](../manage-supaflow-agent/SKILL.md) |
 | Discover, create, edit, test, or refresh datasources | [supaflow-datasources](../supaflow-datasources/SKILL.md) |

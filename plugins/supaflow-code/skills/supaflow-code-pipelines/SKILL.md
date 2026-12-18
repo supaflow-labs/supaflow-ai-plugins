@@ -5,7 +5,9 @@ description: Prepare, create, edit, or sync Supaflow pipelines through local CLI
 
 # Local pipelines
 
-Read [entry rules](../using-supaflow-code/SKILL.md) and [setup](../using-supaflow-code/setup.md). Resolve existing source, destination project, and duplicate pipelines before creation. Local list results use `data`; pipeline rows contain nested `source`, `destination`, and `project`. Prefer direct get for a known identifier.
+Follow the [entry rules](../using-supaflow-code/SKILL.md) and [local setup](../using-supaflow-code/setup.md).
+
+Resolve existing source, destination project, and duplicate pipelines before creation. Local list results use `data`; pipeline rows contain nested `source`, `destination`, and `project`. Prefer direct get for a known identifier.
 
 Supaflow normally creates a pipeline project when a replication destination becomes active. After a new destination passes its saved test and is active, discard earlier project lists. In the selected workspace, use `projects_list` or `supaflow projects list --json`. Match `data` rows with `type` = `pipeline`, `state` = `active` and `warehouse_datasource_id` equal to the destination UUID. Names and pipeline counts are unreliable identifiers.
 

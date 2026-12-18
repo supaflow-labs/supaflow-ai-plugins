@@ -13,4 +13,4 @@ For a failed job, run `supaflow jobs logs <job-uuid> --json` and inspect `messag
 
 Shell polling must use `job_status`/`poll_status`, never zsh's read-only `status` variable. Do not repeat a sync to keep monitoring. Stop on permanent/auth errors; reconcile uncertain outcomes before retrying operations.
 
-For cancellation, require the actual local `jobs_cancel` capability or CLI command help. Read the current job and continue only for `queued`, `picked`, or `running`. Explain the exact job and impact, obtain immediate explicit confirmation, cancel once, and re-read status. A tool permission prompt alone is not cancellation confirmation. Do not cancel a terminal or inaccessible job.
+For cancellation, require the actual local `jobs_cancel` capability or CLI command help. Verify the exact job ID with a fresh status read in the intended workspace. Continue only for `queued`, `picked`, or `running`. Explain the job and impact, obtain immediate explicit confirmation, cancel once, and re-read status. A tool permission prompt alone is not cancellation confirmation. Do not cancel a terminal or inaccessible job.

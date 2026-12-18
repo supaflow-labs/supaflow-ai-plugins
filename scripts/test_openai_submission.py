@@ -32,7 +32,7 @@ class SubmissionBundleTests(unittest.TestCase):
                 self.assertIn(b"../build-supaflow-connector/SKILL.md", files["skills/using-supaflow/SKILL.md"])
                 self.assertIn(b"../manage-supaflow-agent/SKILL.md", files["skills/using-supaflow/SKILL.md"])
                 self.assertIn("skills/manage-supaflow-agent/SKILL.md", files)
-                self.assertEqual(validate_bundle(files)["version"], "1.3.7")
+                self.assertEqual(validate_bundle(files)["version"], "1.3.8")
 
     def test_zip_matches_hosted_codex_tree(self):
         hosted = ROOT / "plugins/supaflow"
@@ -96,6 +96,64 @@ class SubmissionBundleTests(unittest.TestCase):
         del self.files["skills/setup/SKILL.md"]
         with self.assertRaises(ValueError):
             validate_bundle(self.files)
+
+    def test_onboarding_is_self_contained_and_read_only(self):
+        setup = self.files["skills/setup/SKILL.md"].decode()
+        self.assertIn('argument-hint: "[workspace-name]"', setup)
+        self.assertIn(b"(../setup/SKILL.md)", self.files["skills/using-supaflow/SKILL.md"])
+        self.assertNotIn("skills/supaflow-setup/SKILL.md", self.files)
+        for path, body in self.files.items():
+            if path.endswith(".md"):
+                self.assertNotIn(b"supaflow-setup", body, path)
+        self.assertLess(setup.index("`auth_status`"), setup.index("`workspaces_list`"))
+        self.assertLess(setup.index("`workspaces_list`"), setup.index("`datasources_list`"))
+        for guard in ("Never substitute a shell", "match is ambiguous",
+                      "Do not create a replacement workspace", "Complete pagination",
+                      "Do not automatically test or refresh", "Do not collect passwords",
+                      "Do not infer source or destination roles", "Zero linked pipelines"):
+            self.assertIn(guard, setup)
+
+    def test_setup_owns_account_guidance_and_links_shared_workspace_rules(self):
+        setup = self.files["skills/setup/SKILL.md"].decode()
+        entry = self.files["skills/using-supaflow/SKILL.md"].decode()
+        self.assertIn("Enable API access", setup)
+        self.assertNotIn("Enable API access", entry)
+        self.assertIn("../setup/SKILL.md#enable-hosted-access-before-connecting", entry)
+        self.assertIn("../using-supaflow/SKILL.md#connection-and-workspace-gate", setup)
+        for guard in ("stop all tool calls", "ask the user to choose", "stop and report the mismatch",
+                      "verified `user_id`", "`organization_id`", "`organization_name`", "workspace name and ID",
+                      "Name, Connector and State", "one read-only next step", "response-contracts.md#pagination"):
+            self.assertIn(guard, setup)
+        for guard in ("`workspace_id`", "`workspaces_list`", "discard cached IDs", "Never search multiple workspaces"):
+            self.assertIn(guard, entry)
+
+    def test_schedule_creation_requires_a_separate_reply(self):
+        task = self.files["skills/create-schedule/SKILL.md"].decode()
+        workflow = self.files["skills/supaflow-schedules/SKILL.md"].decode()
+        self.assertIn("../supaflow-schedules/SKILL.md", task)
+        self.assertIn("First turn is read-only", task)
+        for body in (task, workflow):
+            self.assertLess(body.index("end the turn"), body.index("`schedules_create`"))
+            self.assertIn("later user reply", body)
+        self.assertIn("question is not approval", workflow)
+        self.assertIn("revised proposal and wait again", workflow)
+
+    def test_reversible_edit_and_preview_permissions_are_distinct(self):
+        safety = self.files["skills/using-supaflow/safety.md"].decode()
+        self.assertIn("## Edit authorization", safety)
+        self.assertIn("authorizes that edit without another confirmation", safety)
+        self.assertIn("Do not test or save until a later user reply approves that diff", safety)
+        for skill in ("edit-datasource", "edit-pipeline", "supaflow-datasources", "supaflow-pipelines"):
+            self.assertIn(b"../using-supaflow/safety.md#edit-authorization",
+                          self.files[f"skills/{skill}/SKILL.md"], skill)
+
+    def test_pipeline_preview_routes_to_catalog_verification_before_selection_writes(self):
+        task = self.files["skills/edit-pipeline/SKILL.md"].decode()
+        self.assertIn("../supaflow-pipelines/SKILL.md#edit-and-delete", task)
+        edit = self.files["skills/supaflow-pipelines/SKILL.md"].decode().split("## Edit and delete")[1]
+        preview = edit[:edit.index("`pipelines_schema_select`")]
+        for evidence in ("`pipelines_schema_list`", "`all: true`", "`fully_qualified_name`", "`selected: false`"):
+            self.assertIn(evidence, preview)
 
     def test_packaged_monitoring_contract_includes_all_terminal_states(self):
         skill = self.files["skills/supaflow-jobs/SKILL.md"].decode()

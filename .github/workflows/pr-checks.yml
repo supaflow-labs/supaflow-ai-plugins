@@ -41,10 +41,14 @@ jobs:
           repository: supaflow-labs/supaflow-claude-plugin
           ref: ${{ steps.counterpart.outputs.sha }}
           path: .ci-peer
-          sparse-checkout: plugins/supaflow
+          sparse-checkout: |
+            plugins/supaflow
+            plugins/supaflow-code/skills/manage-supaflow-agent
           persist-credentials: false
       - name: Compare all hosted skills and references
         run: git diff --no-index --exit-code -- plugins/supaflow/skills .ci-peer/plugins/supaflow/skills
+      - name: Compare local agent instructions and MCP inputs
+        run: git diff --no-index --exit-code -- plugins/supaflow-code/skills/manage-supaflow-agent .ci-peer/plugins/supaflow-code/skills/manage-supaflow-agent
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'

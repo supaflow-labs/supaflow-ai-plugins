@@ -23,7 +23,7 @@ First follow [the connection/workspace gate](../using-supaflow/SKILL.md), [safet
 6. Supaflow normally creates a pipeline project when a replication destination becomes active. For a subsequent pipeline, [refresh the project list and reuse the match](../supaflow-pipelines/SKILL.md). Do not create a project during datasource setup.
 7. Before creating a pipeline, check the source catalog. If discovery is needed, explain it and obtain the user's authorization for `datasources_refresh` or `datasources_catalog(refresh: true)`; monitor the returned discovery job, then reread the catalog.
 
-For edits, read the current datasource, review the exact safe changes, use `datasources_edit` only with supported config values, and reread the saved datasource. The tool waits for the proposed settings to pass the connection test before saving. On test failure it leaves the edit unsaved. Disabled datasources save without a test. Credentials unavailable through a supported encrypted path must be edited in the dashboard; there is no local-file credential fallback.
+For edits, follow [edit authorization](../using-supaflow/safety.md#edit-authorization), read the current datasource, review the exact safe changes, use `datasources_edit` only with supported config values, and reread the saved datasource. The tool waits for the proposed settings to pass the connection test before saving. On test failure it leaves the edit unsaved. Disabled datasources save without a test. Credentials unavailable through a supported encrypted path must be edited in the dashboard; there is no local-file credential fallback.
 
 ## Test, maintenance, and deletion
 
