@@ -5,9 +5,7 @@ description: Use Supaflow in local Codex with the CLI and its stdio MCP server f
 
 # Supaflow Code
 
-Use local CLI `--help` directly for syntax questions. Read [the setup gate](setup.md) before accessing Supaflow resources or operating an agent. This GitHub-installed edition requires a local Codex executor on the machine with the CLI. In browser chat or cloud execution, use the hosted Supaflow edition instead. Do not install executables into a remote sandbox and claim they manage the user's machine.
-
-Browser OAuth with PKCE is the default interactive CLI login; API keys remain optional for headless use. Local MCP shares the CLI login, not the hosted connector grant.
+Use this GitHub-installed edition on the intended local Codex host. In browser chat or cloud execution, use the hosted edition. Never install tools in a remote sandbox to manage the user's machine. For syntax questions use CLI `--help`. For workspace operations follow [local setup](setup.md).
 
 Prefer the package's `supaflow-local` stdio MCP tools. Resolve actual host/plugin-prefixed names and inspect schemas; do not hardcode a Claude namespace. Confirm the server uses the CLI selected-workspace contract, not the hosted MCP workspace contract. If only a hosted server is connected, it cannot supply local agent or filesystem operations. If the local MCP server is unavailable, a local CLI workflow is an alternative only after the setup gate passes; never switch surfaces to repeat an uncertain mutation.
 
@@ -17,7 +15,7 @@ Prefer the package's `supaflow-local` stdio MCP tools. Resolve actual host/plugi
 - Pipeline plans, object scope, edits, and syncs: [pipelines](../supaflow-code-pipelines/SKILL.md).
 - Job polling, metrics, diagnostics, and cancellation: [jobs](../supaflow-code-jobs/SKILL.md).
 - Cron, timezone, and execution history: [schedules](../supaflow-code-schedules/SKILL.md).
-- Docker agent enrollment, approval, upgrades, and removal: [agents](../supaflow-code-agents/SKILL.md).
+- For Docker agent diagnostics, lifecycle changes and connector deployment, start with the [agent workflow](../manage-supaflow-agent/SKILL.md).
 
 For a pipeline request, discover existing connections and duplicates before proposing datasource creation. Supaflow normally creates a pipeline project when a replication destination becomes active. Follow the [pipeline lookup](../supaflow-code-pipelines/SKILL.md) before proposing another project. Do not automatically run or schedule a pipeline merely because it was created. For standalone Python SDK sources or structured destinations use the [connector development skill](../build-supaflow-connector/SKILL.md) before workspace setup.
 

@@ -2,11 +2,11 @@
 
 ## GitHub-only local Code edition
 
-`plugins/supaflow-code` is a separate local Codex package in the GitHub marketplace. It launches `supaflow mcp` under `supaflow-local`, uses CLI authentication and selected workspace, and requires a local executor. Its eight skills and explicit setup check replace Claude-specific commands and SessionStart injection; no hook or permission preapproval is installed. It must not be included in the hosted public ZIP below. Public local-MCP submission requires separate OpenAI eligibility/approval and is outside this release.
+`plugins/supaflow-code` is a separate local Codex package in the GitHub marketplace. It launches `supaflow mcp` under `supaflow-local`, uses CLI authentication and selected workspace, and requires a local executor. Its seven skills and explicit setup check replace Claude-specific commands and SessionStart injection; no hook or permission preapproval is installed. It must not be included in the hosted public ZIP below. Public local-MCP submission requires separate OpenAI eligibility/approval and is outside this release.
 
 The production submission uses the OpenAI plugin portal's **With MCP** path and points directly to `https://app.supa-flow.io/mcp`.
 
-`submission-source.json` records the original MCP-only submission's listing source; it is not an OpenAI upload manifest. Registering or scanning the MCP endpoint does **not** bundle repository skills automatically. The public ZIP source is now [`plugin.json`](plugin.json) and [`mcp.json`](mcp.json), with 18 shared skills and two Markdown references from `plugins/supaflow/skills`. The ZIP reads the hosted Codex skills directly. Cortex retains its two standalone hosted workflows in `vendors/snowflake/cortex-code/skills` and its existing five-skill package.
+`submission-source.json` records the original MCP-only submission's listing source; it is not an OpenAI upload manifest. Registering or scanning the MCP endpoint does **not** bundle repository skills automatically. The public ZIP source is now [`plugin.json`](plugin.json) and [`mcp.json`](mcp.json), with 17 shared skills and two Markdown references from `plugins/supaflow/skills`. The ZIP reads the hosted Codex skills directly. Cortex retains its two standalone hosted workflows in `vendors/snowflake/cortex-code/skills` and its existing five-skill package.
 
 The public CLI skills are copied from `supaflow-connector-dev-skills/public/`. The builder verifies both files against the reviewed SHA-256 pins. Record the upstream revision when the changes are committed.
 
@@ -16,7 +16,7 @@ The listing links to the [ChatGPT setup guide](https://www.supa-flow.io/agentic-
 
 Edit the hosted Codex tree in `plugins/supaflow/skills/`. Keep the two pinned public CLI skills in sync with their reviewed upstream and the copies in `vendors/openai/skills/` used for Cortex. Run these commands with PyYAML installed. The first refreshes the standalone Claude package. The second compares it with the Codex source without writing.
 
-Both PR workflows compare the full skill trees, including references. Use matching branch names in both first-party repositories for coordinated changes. CI checks the matching branch if present, otherwise main. Re-run the first check once both branches are pushed. Review both diffs and update the affected manifests before release.
+Both PR workflows compare the hosted skill trees and the local `manage-supaflow-agent` directories, including references. Keep `local-mcp.md` only in the two Code packages. Copy changes to that file from the local Codex skill into the local Claude skill. Use matching branch names in both first-party repositories for coordinated changes. CI checks the matching branch if present, otherwise main. Re-run the first check once both branches are pushed. Review both diffs and update the affected manifests before release.
 
 ```bash
 python scripts/sync_hosted_skills.py ../supaflow-claude-plugin --write
@@ -35,13 +35,13 @@ node --test scripts/test-schema-pagination.test.mjs
 python scripts/build_openai_submission.py
 ```
 
-The builder creates `dist/supaflow-openai-1.3.7.zip` and validates the archive. Version 1.3.7 includes the shared task workflows and destination project reuse. The pagination trace tests validate traversal invariants against sparse-page and skipped-offset fixtures; they do not prove ChatGPT activation or model behavior. The builder fails if the skill, logo, or portable manifests are missing; if any extra files (including private `.app.json` or compatibility manifests) appear; or if the production endpoint changes or gains OAuth overrides. Existing archives are not overwritten: use a separate `--output-dir` for another review build.
+The builder creates `dist/supaflow-openai-1.3.8.zip` and validates the archive. Version 1.3.8 combines read-only onboarding into one setup skill and updates private-agent confirmation guidance. The pagination trace tests validate traversal invariants against sparse-page and skipped-offset fixtures; they do not prove ChatGPT activation or model behavior. The builder fails if the skill, logo, or portable manifests are missing; if any extra files (including private `.app.json` or compatibility manifests) appear; or if the production endpoint changes or gains OAuth overrides. Existing archives are not overwritten: use a separate `--output-dir` for another review build.
 
 This upload preserves the published package name `app-6abadf90c69881919b46c92f36bcfc99` and uses one remote MCP declaration with the existing endpoint and no authentication overrides. Keep the registered Codex binding separate. Upload only the generated ZIP.
 
 For the existing published plugin, select **Create draft from ZIP**, not a new plugin. After an authorized upload, verify:
 
-1. The saved draft contains all 18 skills listed in [the hosted package](../../plugins/supaflow/skills), the intended candidate version, the onboarding reference, and the ChatGPT landing-page link.
+1. The saved draft contains all 17 skills listed in [the hosted package](../../plugins/supaflow/skills), the intended candidate version, the onboarding reference, and the ChatGPT landing-page link.
 2. The server reuses app `asdk_app_6abadf90c69881919b46c92f36bcfc99`, including its configured OAuth connection. If it instead shows a separate **Connection unknown** entry, stop and report the update as blocked; do not create a duplicate app.
 3. Listing, prompts, existing review cases, reviewer access, demo, countries, and translations remain correct. The ZIP deliberately omits review cases and country targeting so it does not replace saved values. Reviewer credentials must remain only in secure portal fields.
 4. Run setup against that exact saved draft in a fresh chat and after installing during an existing chat. Verify connected and disconnected accounts, ambiguous and empty workspaces, and missing connections; confirm setup performs only read-only calls. Then run the operational skill workflow. From the same saved draft in desktop Work, scaffold an Orders Python source in fresh scratch, check and test it, build its wheel, and verify the two expected order IDs from the installed wheel outside the source tree. Record the draft version, CLI version, wheel checksum and observed rows. In web Work, verify the missing-CLI path and a hosted pipeline read. An MCP-only test of published `1.0.0` does not validate either new skill.

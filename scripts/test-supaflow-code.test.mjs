@@ -139,10 +139,17 @@ test('all packaged relative skill references resolve within the self-contained p
       const full = resolve(dir, file)
       for (const [, target] of readFileSync(full, 'utf8').matchAll(/\]\(([^)]+)\)/g)) {
         if (/^https?:/.test(target)) continue
-        const destination = resolve(dirname(full), target)
+        const [path, anchor] = target.split('#')
+        const destination = path ? resolve(dirname(full), path) : full
         const contained = relative(root, destination)
         assert.ok(!contained.startsWith('..') && !isAbsolute(contained), target)
         assert.ok(existsSync(destination), target)
+        if (anchor !== undefined) {
+          const headings = readFileSync(destination, 'utf8').matchAll(/^#{1,6}\s+(.+)$/gm)
+          const slugs = Array.from(headings, ([, title]) =>
+            title.trim().toLowerCase().replace(/[^\w -]/g, '').replaceAll(' ', '-'))
+          assert.ok(slugs.includes(anchor), target)
+        }
       }
     }
   }

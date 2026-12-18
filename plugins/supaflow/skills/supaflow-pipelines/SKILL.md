@@ -34,8 +34,9 @@ Follow [the connection/workspace gate](../using-supaflow/SKILL.md), [safety rule
 
 ## Edit and delete
 
-- Before `pipelines_edit`, read the target, show the exact supported patch, obtain authorization for those changes, and reread metadata. Do not claim to verify full saved config when the get result lacks it.
-- Before `pipelines_schema_select` or `pipelines_schema_add`, read current selection/fields, resolve exact catalog names, preserve fields not being changed, show the proposed selection changes, and obtain approval. Verify complete selected-object pages afterward.
+- Before `pipelines_edit`, follow [edit authorization](../using-supaflow/safety.md#edit-authorization), read the target, show the exact supported patch, obtain authorization for those changes, and reread metadata. Do not claim to verify full saved config when the get result lacks it.
+- For selection changes, read the exact pipeline and its current objects and fields. To add objects, use `pipelines_schema_list` with `all: true` and `with_fields: true` on every page. This returns both the saved selection and available catalog objects. Verify each proposed addition by exact `fully_qualified_name` and `selected: false` before previewing the diff or asking for approval. Report existing selections as unchanged. If a match is missing or ambiguous, stop and ask for clarification without refreshing the catalog.
+- Show the verified selection diff, preserving unrelated fields. Obtain approval before `pipelines_schema_select` or `pipelines_schema_add`. After saving, reread the complete selected-object pages to verify the change.
 - Before `pipelines_delete`, show the exact name/ID and scope, explain the deletion, and obtain explicit confirmation immediately before the call. Verify the live deleted state or complete inventory; do not mistake a missing first-page entry for deletion.
 
 ## Run one normal sync and monitor

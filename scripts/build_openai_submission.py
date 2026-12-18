@@ -21,7 +21,7 @@ TASK_SKILLS = {
     "delete-pipeline", "edit-datasource", "edit-pipeline", "explain-job-failure", "sync-pipeline",
 }
 HOSTED_SKILLS = TASK_SKILLS | {
-    "using-supaflow", "supaflow-setup", "supaflow-pipelines", "supaflow-datasources",
+    "using-supaflow", "supaflow-pipelines", "supaflow-datasources",
     "supaflow-schedules", "supaflow-jobs",
 }
 REFERENCES = {"skills/using-supaflow/safety.md", "skills/using-supaflow/response-contracts.md"}
@@ -35,7 +35,7 @@ HOSTED_FIELDS = {
     "expires_in_seconds", "fully_qualified_name", "fully_qualified_source_object_name", "has_more",
     "ingestion_status", "init_job_id", "job_id", "loading_status", "maintenance_active",
     "object_count_returned", "object_count_total", "object_details", "object_preview_truncated",
-    "objects_preview", "organization_id", "pipeline_id", "plan_id", "refresh_job_id",
+    "objects_preview", "organization_id", "organization_name", "pipeline_id", "plan_id", "refresh_job_id",
     "results_available", "retry_after_ms", "schedule_id", "selection_required", "staging_status",
     "target_id", "target_type", "test_job_id", "timed_out", "total_rows_destination",
     "total_rows_source", "triggered_at", "user_id", "workspace_id", "with_fields",
@@ -119,7 +119,7 @@ def validate_bundle(files: dict[str, bytes]) -> dict:
             raise ValueError(f"Unexpected tool preapproval: {name}")
     for path in sorted(SKILL_FILES):
         if Path(path).parent.name not in LOCAL_SKILLS:
-            body = files[path].decode().replace("no hosted `workspaces_select` operation", "")
+            body = files[path].decode()
             for tool in re.findall(r"`([a-z]+_[a-z_]+)`", body):
                 if tool not in tools and tool not in dbt_inputs and tool not in HOSTED_FIELDS:
                     raise ValueError(f"Skill references an unknown hosted tool: {tool}")

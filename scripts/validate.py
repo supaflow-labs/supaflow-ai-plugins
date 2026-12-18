@@ -125,12 +125,12 @@ def validate_code_package(package: Path) -> None:
         "mcpServers": {"supaflow-local": {"type": "stdio", "command": "supaflow", "args": ["mcp"]}},
     }:
         raise ValueError("Supaflow Code must launch only the existing local CLI MCP server")
-    expected_skills = {"manage-supaflow-agent", "build-supaflow-connector", "using-supaflow-code", "supaflow-code-agents", "supaflow-code-datasources", "supaflow-code-pipelines", "supaflow-code-jobs", "supaflow-code-schedules"}
+    expected_skills = {"manage-supaflow-agent", "build-supaflow-connector", "using-supaflow-code", "supaflow-code-datasources", "supaflow-code-pipelines", "supaflow-code-jobs", "supaflow-code-schedules"}
     if {p.parent.name for p in (package / "skills").glob("*/SKILL.md")} != expected_skills:
         raise ValueError("Supaflow Code workflow inventory is incomplete")
     if extension.get("onboardingSkill") != "./skills/using-supaflow-code/SKILL.md":
         raise ValueError("Supaflow Code setup must invoke its local entry skill")
-    for name in ("README.md", "LICENSE", "scripts/check-setup.mjs"):
+    for name in ("README.md", "LICENSE", "scripts/check-setup.mjs", "skills/manage-supaflow-agent/local-mcp.md"):
         if not (package / name).is_file():
             raise ValueError(f"Supaflow Code package is missing {name}")
 

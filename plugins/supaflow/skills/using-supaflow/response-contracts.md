@@ -4,7 +4,7 @@ These are hosted MCP contracts, not CLI JSON contracts. Inspect actual responses
 
 | Operation | Response |
 | --- | --- |
-| `auth_status` | `authenticated`, `user_id`, `organization_id`, `workspaces` |
+| `auth_status` | `authenticated`, `user_id`, `organization_id`, `organization_name`, `workspaces` |
 | `workspaces_list` | `workspaces` |
 | `connectors_list` | `connectors` with `type`, `name`, `version`, `capabilities` |
 | `datasources_list` | `datasources`, `total`, `limit`, `offset`; items include `id`, `name`, `apiName`, `connectorType`, `connectorName`, `state` |
@@ -29,8 +29,8 @@ These are hosted MCP contracts, not CLI JSON contracts. Inspect actual responses
 
 ## Pagination
 
-- For inventory traversals, use a supported page size up to 200. If the loaded `datasources_list`/`pipelines_list` schema advertises `sort` and `after_id`, use `sort: "id"` and the last returned ID as `after_id` until an empty page. Do not mix cursor and offset modes. This is a live traversal, not a database snapshot.
-- Otherwise use `offset` pages and the returned `total`; advance by the requested `limit`, report truncation, and do not claim a complete inventory from one partial page. For known IDs, prefer get operations. Reconcile concurrent changes rather than relying on old totals.
+- For inventory traversals, use a supported page size up to 200 and keep the same mode throughout. [Setup](../setup/SKILL.md) uses offset pages. For other inventories, prefer ID cursors when the loaded `datasources_list`/`pipelines_list` schema supports them. Use `sort: "id"` and the last returned ID as `after_id` until an empty page.
+- For offset pages, advance by the requested `limit` and compare the rows collected with `total`. Report truncation or inconsistent results. The inventory can change during traversal. For known IDs, prefer get operations.
 - For `pipelines_schema_list`, offsets address the full catalog before selected-object filtering. Advance offset by limit while `has_more` is true, even if `objects` is empty or shorter than limit. Stop only when `has_more` is false. Do not use selected-row counts as the page-completion signal.
   Start at offset 0 with a fixed limit. Process requests sequentially: wait for the current page, collect its selected objects, then request exactly `current offset + limit` if `has_more` is true. Preserve workspace, pipeline, and filter arguments. Never jump, binary-search, or probe far ahead to locate the last page. A distant empty page with `has_more: false` is not evidence that skipped pages contained no selections. If the traversal cannot finish, label the selection incomplete. Request fields only when needed; object-name inspection uses `with_fields: false`.
 - For `datasources_catalog`, the page is unfiltered: continue until a page contains fewer than limit objects, or use its actual completion field if the loaded server exposes one. Do not invent a `total` or `has_more` field.
