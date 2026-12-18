@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 
 const DEFAULT_MCP_URL = 'http://localhost:3000/mcp';
 const DEFAULT_TIMEOUT_MS = 180_000;
@@ -416,6 +417,93 @@ export function checkToolScopes(tool, clientType) {
     if (!oauth?.scopes?.includes('user:org:read') || !oauth.scopes.includes(required)) {
       throw new Error(`${tool.name} is missing its ${required} OAuth security scheme`);
     }
+  }
+}
+
+export function checkCatalog(tools, contract, clientType, destructiveTools) {
+  if (!isDeepStrictEqual(tools?.map(tool => tool.name), contract.tools)) {
+    throw new Error('tools/list does not match contracts/hosted-tools.json');
+  }
+  if (destructiveTools !== undefined && (!Array.isArray(destructiveTools) ||
+      !isDeepStrictEqual(tools.filter(tool => tool.annotations?.destructiveHint === true)
+        .map(tool => tool.name).sort(), [...destructiveTools].sort()))) {
+    throw new Error('Destructive annotations differ from the CLI contract');
+  }
+  for (const tool of tools) {
+    const { name, annotations, inputSchema } = tool;
+    if (name.startsWith('agent_')) throw new Error('Hosted MCP advertised a forbidden local-agent tool');
+    checkToolScopes(tool, clientType);
+    if (destructiveTools && (typeof annotations?.destructiveHint !== 'boolean' ||
+        (annotations.destructiveHint && annotations.readOnlyHint !== false))) {
+      throw new Error('Invalid destructive annotation for ' + name);
+    }
+    if (!name.startsWith('dbt_')) continue;
+    const required = contract.dbtRequiredFields[name];
+    if (!required || !isDeepStrictEqual([...required].sort(), [...(inputSchema.required ?? [])].sort())) {
+      throw new Error('Required fields differ from hosted-tools.json for ' + name);
+    }
+    const optional = contract.dbtCommandOptionalFields[name];
+    if (optional && (inputSchema.additionalProperties !== false ||
+        !isDeepStrictEqual(Object.keys(inputSchema.properties ?? {}).sort(), [...required, ...optional].sort()))) {
+      throw new Error('Command options differ from hosted-tools.json for ' + name);
+    }
+  }
+}
+
+const nonblank = value => typeof value === 'string' && value.trim().length > 0;
+
+// Keep account data out of assertion messages, including failures in text-only clients.
+async function readIdentityResult(client, name, fields) {
+  let result;
+  try {
+    result = await client.callTool(name, {}, { quiet: true });
+  } catch {
+    // Direct OAuth errors and JSON parse failures can include response text.
+    throw new Error('Identity request failed for ' + name);
+  }
+  const data = result?.structuredContent;
+  let text;
+  try { text = JSON.parse(result?.content?.[0]?.text); } catch { /* Reject below without echoing data. */ }
+  if (!data || result.isError || !isDeepStrictEqual(Object.keys(data).sort(), fields) ||
+      result.content?.length !== 1 || result.content[0].type !== 'text' || !isDeepStrictEqual(data, text)) {
+    throw new Error('Unexpected identity response from ' + name);
+  }
+  return data;
+}
+
+function workspaceIndex(rows) {
+  if (!Array.isArray(rows)) throw new Error('Missing workspace list');
+  const index = new Map();
+  for (const row of rows) {
+    if (!nonblank(row?.id) || index.has(row.id) || !nonblank(row.name) ||
+        !nonblank(row.accessLevel) || !nonblank(row.environment) ||
+        !(row.apiName === null || typeof row.apiName === 'string') ||
+        !isDeepStrictEqual(Object.keys(row).sort(), ['accessLevel', 'apiName', 'environment', 'id', 'name'])) {
+      throw new Error('Invalid or duplicate workspace');
+    }
+    index.set(row.id, row);
+  }
+  return index;
+}
+
+export async function checkHostedIdentity(client, tools) {
+  for (const name of ['auth_status', 'workspaces_list']) {
+    const flags = tools.find(tool => tool.name === name)?.annotations;
+    if (flags?.readOnlyHint !== true || flags.destructiveHint !== false) {
+      throw new Error(name + ' must be read-only');
+    }
+  }
+  const auth = await readIdentityResult(client, 'auth_status',
+    ['authenticated', 'organization_id', 'organization_name', 'user_id', 'workspaces']);
+  if (auth.authenticated !== true || !nonblank(auth.user_id) ||
+      (auth.organization_id === null ? auth.organization_name !== null :
+        !nonblank(auth.organization_id) || !(auth.organization_name === null || nonblank(auth.organization_name)))) {
+    throw new Error('auth_status did not return a valid identity');
+  }
+  const visible = workspaceIndex(auth.workspaces);
+  const listed = await readIdentityResult(client, 'workspaces_list', ['workspaces']);
+  if (!isDeepStrictEqual(visible, workspaceIndex(listed.workspaces))) {
+    throw new Error('auth_status and workspaces_list disagree');
   }
 }
 
@@ -1354,6 +1442,10 @@ async function main() {
   const listJobsOnly = process.env.SUPAFLOW_LIST_JOBS_ONLY === 'true';
   const listInventoryOnly = process.env.SUPAFLOW_LIST_INVENTORY_ONLY === 'true';
   const oauthOnly = process.env.SUPAFLOW_OAUTH_ONLY === 'true';
+  const identityOnly = process.env.SUPAFLOW_IDENTITY_ONLY === 'true';
+  if (identityOnly && (oauthOnly || !process.env.SUPAFLOW_MCP_URL?.trim())) {
+    throw new Error('Identity verification needs an explicit MCP URL and SUPAFLOW_OAUTH_ONLY unset');
+  }
   const mcpUrl = process.env.SUPAFLOW_MCP_URL?.trim() || DEFAULT_MCP_URL;
   const timeoutMs = Number(process.env.SUPAFLOW_OAUTH_TIMEOUT_MS || DEFAULT_TIMEOUT_MS);
   const jobTimeoutMs = Number(
@@ -1376,23 +1468,16 @@ async function main() {
   let expectedTools = contract.tools;
   try {
     const toolList = await client.rpc('tools/list', {});
-    const actualNames = toolList.tools?.map((tool) => tool.name) || [];
-    if (JSON.stringify(actualNames) !== JSON.stringify(contract.tools)) {
-      throw new Error('tools/list does not match contracts/hosted-tools.json');
+    const fixture = process.env.SUPAFLOW_DESTRUCTIVE_TOOLS_CONTRACT ||
+      (identityOnly && new URL('../../supaflow-cli/tests/fixtures/hosted-destructive-tools.json', import.meta.url));
+    checkCatalog(toolList.tools, contract, testClient,
+      fixture ? JSON.parse(await readFile(fixture, 'utf8')) : undefined);
+    console.log(`PASS tools/list count=${toolList.tools.length}`);
+    if (identityOnly) {
+      await checkHostedIdentity(client, toolList.tools);
+      console.log('PASS auth_status and workspaces_list verified (read-only)');
+      return;
     }
-    if (actualNames.some((name) => name.startsWith('agent_'))) {
-      throw new Error('Hosted MCP advertised a forbidden local-agent tool');
-    }
-    for (const tool of toolList.tools || []) {
-      checkToolScopes(tool, testClient);
-      if (!tool.name.startsWith('dbt_')) continue;
-      const required = contract.dbtRequiredFields[tool.name];
-      if (!required || JSON.stringify([...required].sort()) !==
-          JSON.stringify([...(tool.inputSchema.required ?? [])].sort())) {
-        throw new Error('Required fields differ from hosted-tools.json for ' + tool.name);
-      }
-    }
-    console.log(`PASS tools/list count=${actualNames.length}`);
     if (oauthOnly) {
       console.log('PASS oauth_only_no_resource_mutations');
       return;

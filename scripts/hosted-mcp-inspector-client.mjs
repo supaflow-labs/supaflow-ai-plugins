@@ -46,6 +46,9 @@ export function createInspectorClient(mcpUrl, {
     } catch {
       throw new Error(`Inspector ${method} failed without a JSON response; check Inspector authentication and connectivity`);
     }
+    if (envelope.error?.code === 'auth_required') {
+      throw new Error(`Inspector ${method} requires a stored OAuth login for the selected endpoint and client`);
+    }
     if (envelope.error) throw new Error(`Inspector ${method} returned an error; check Inspector authentication and connectivity`);
     if (method === 'tools/list') {
       // Retain only schema locations/rules, never arbitrary payloads or messages.

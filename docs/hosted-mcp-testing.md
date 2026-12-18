@@ -88,6 +88,31 @@ retains the scopes in `_meta.securitySchemes`. The direct runner also requires
 the top-level copy in the wire response.
 Its coverage report correctly remains incomplete.
 
+### Read-only identity verification
+
+After logging Inspector into the intended account, set `SUPAFLOW_MCP_URL` explicitly
+and leave `SUPAFLOW_OAUTH_ONLY` unset. From the plugins checkout, run
+
+```sh
+SUPAFLOW_MCP_TEST_CLIENT=inspector SUPAFLOW_IDENTITY_ONLY=true \
+  SUPAFLOW_DESTRUCTIVE_TOOLS_CONTRACT=../supaflow-cli/tests/fixtures/hosted-destructive-tools.json \
+  node scripts/test-hosted-mcp-oauth.mjs
+```
+
+The runner checks OAuth scopes and compares dbt command fields with the hosted
+tool contract. It checks destructive annotations against the shared CLI fixture.
+If the CLI checkout is elsewhere, point `SUPAFLOW_DESTRUCTIVE_TOOLS_CONTRACT`
+at that file. It calls only `auth_status` and `workspaces_list`,
+in that order, and stops before any fixture workflow. The two tools must be
+read-only. The test compares structured and text replies, validates organization
+identity, and checks that both tools return the same accessible workspaces.
+A personal account has null organization fields. An organization may have an ID
+without a display name. Empty workspace lists are valid if both tools agree.
+
+The process exit status and final verification message indicate success. The
+coverage report remains incomplete because this check does not run a lifecycle.
+Use a separate `SUPAFLOW_MCP_TEST_REPORT` path to preserve prior coverage evidence.
+
 ## Full lifecycle run
 
 Use a dedicated reviewer/test account with an accessible workspace, an existing
