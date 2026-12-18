@@ -1,5 +1,9 @@
 # Supaflow public skills update
 
+## Version 1.3.9 local prerequisites
+
+Verify that hosted setup still works without a CLI. In a session with local execution, check that the optional connector and private-agent workflows explain missing prerequisites before any local changes.
+
 ## Version 1.3.8 onboarding and agent guidance
 
 Verify that the onboarding entry opens `setup` and lists connections only after verifying the account and workspace. Confirm that agent removal waits for a separate reply after showing the target and impact. Use a mock agent for this check.

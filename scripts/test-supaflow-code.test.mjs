@@ -12,8 +12,8 @@ const auth = { authenticated: true, workspace_id: 'fixture-workspace' }
 function fixture(overrides = {}) {
   const calls = []
   const results = {
-    'node --version': { status: 0, stdout: 'v18.0.0\n' },
-    'supaflow --version': { status: 0, stdout: '0.11.0\n' },
+    'node --version': { status: 0, stdout: 'v20.0.0\n' },
+    'supaflow --version': { status: 0, stdout: '0.13.0\n' },
     'supaflow auth status --json': { status: 0, stdout: JSON.stringify(auth) },
     'docker version --format {{.Server.Version}}': { status: 0, stdout: '28.0.0\n' },
     ...overrides,
@@ -45,11 +45,13 @@ test('agent readiness checks the existing daemon but never starts it', () => {
 
 test('Node and CLI minimum versions reject missing, old, malformed and prerelease output', () => {
   for (const [key, bad, code] of [
-    ['node --version', 'v17.9.9', 'NODE_UNAVAILABLE_OR_UNSUPPORTED'],
+    ['node --version', 'v19.9.9', 'NODE_UNAVAILABLE_OR_UNSUPPORTED'],
+    ['node --version', 'v20.0.0-rc.1', 'NODE_UNAVAILABLE_OR_UNSUPPORTED'],
     ['node --version', 'unexpected', 'NODE_UNAVAILABLE_OR_UNSUPPORTED'],
     ['supaflow --version', '0.7.99', 'CLI_UNAVAILABLE_OR_UNSUPPORTED'],
-    ['supaflow --version', '0.10.0', 'CLI_UNAVAILABLE_OR_UNSUPPORTED'],
-    ['supaflow --version', '0.11.0-beta.1', 'CLI_UNAVAILABLE_OR_UNSUPPORTED'],
+    ['supaflow --version', '0.12.99', 'CLI_UNAVAILABLE_OR_UNSUPPORTED'],
+    ['supaflow --version', '0.13.0 unexpected', 'CLI_UNAVAILABLE_OR_UNSUPPORTED'],
+    ['supaflow --version', '0.13.0-beta.1', 'CLI_UNAVAILABLE_OR_UNSUPPORTED'],
     ['supaflow --version', '0.9.1', 'CLI_UNAVAILABLE_OR_UNSUPPORTED'],
   ]) {
     const fake = fixture({ [key]: { status: 0, stdout: bad } })
@@ -63,10 +65,19 @@ test('Node and CLI minimum versions reject missing, old, malformed and prereleas
 })
 
 test('newer major/minor CLI versions remain accepted', () => {
-  for (const version of ['0.11.1', '0.12.0', '1.0.0', '10.2.3']) {
+  for (const version of ['0.13.1', '0.14.0', '1.0.0', '10.2.3']) {
     const fake = fixture({ 'supaflow --version': { status: 0, stdout: version } })
     assert.equal(checkSetup({ run: fake.run }).ready, true)
   }
+})
+
+test('installation and setup advertise the same minimums as the readiness check', () => {
+  const setup = readFileSync(resolve(root, 'skills/using-supaflow-code/setup.md'), 'utf8')
+  for (const source of [json('plugin.json').description, readFileSync(resolve(root, 'README.md'), 'utf8'), setup]) {
+    assert.match(source, /Node\.js 20\b/)
+    assert.match(source, /Supaflow CLI 0\.13\.0\b/)
+  }
+  assert.ok(setup.includes('server/discover') && setup.includes('serverInfo.version'))
 })
 
 test('unauthenticated setup never logs in or switches workspaces', () => {

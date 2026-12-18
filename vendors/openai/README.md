@@ -35,7 +35,7 @@ node --test scripts/test-schema-pagination.test.mjs
 python scripts/build_openai_submission.py
 ```
 
-The builder creates `dist/supaflow-openai-1.3.8.zip` and validates the archive. Version 1.3.8 combines read-only onboarding into one setup skill and updates private-agent confirmation guidance. The pagination trace tests validate traversal invariants against sparse-page and skipped-offset fixtures; they do not prove ChatGPT activation or model behavior. The builder fails if the skill, logo, or portable manifests are missing; if any extra files (including private `.app.json` or compatibility manifests) appear; or if the production endpoint changes or gains OAuth overrides. Existing archives are not overwritten: use a separate `--output-dir` for another review build.
+The builder creates `dist/supaflow-openai-1.3.9.zip` and validates the archive. Version 1.3.9 updates the prerequisites for optional local connector and private-agent workflows. The pagination trace tests validate traversal invariants against sparse-page and skipped-offset fixtures; they do not prove ChatGPT activation or model behavior. The builder fails if the skill, logo, or portable manifests are missing; if any extra files (including private `.app.json` or compatibility manifests) appear; or if the production endpoint changes or gains OAuth overrides. Existing archives are not overwritten: use a separate `--output-dir` for another review build.
 
 This upload preserves the published package name `app-6abadf90c69881919b46c92f36bcfc99` and uses one remote MCP declaration with the existing endpoint and no authentication overrides. Keep the registered Codex binding separate. Upload only the generated ZIP.
 

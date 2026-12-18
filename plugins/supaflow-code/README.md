@@ -12,16 +12,16 @@ On access denial, have the user or their administrator check the active account 
 
 ## Install
 
-Install Node.js 18+ and the Supaflow CLI 0.11.0+ separately. Dependency installation requires the user's approval. Docker is needed only for local private-agent operations, not ordinary pipeline operations. Python is not required by this package's setup check.
+Install Node.js 20+ and the Supaflow CLI 0.13.0+ separately. Dependency installation requires the user's approval. Docker is needed only for local private-agent operations, not ordinary pipeline operations. Python is not required by this package's setup check.
 
 ```bash
-npm install -g @getsupaflow/cli
+npm install -g "@getsupaflow/cli@>=0.13.0"
 supaflow auth status
 ```
 
 Plain status is offline. When supported, `supaflow auth status --verify` shows the organization name and ID and checks access to the selected workspace. If the installed CLI lacks verified identity or purge checks, update it and reopen the local MCP session before using those features.
 
-If needed, run `supaflow auth login` in your own terminal. CLI 0.8.0+ opens browser login with PKCE. Review the account, organization, and permissions in the browser. API keys remain optional for headless use through `SUPAFLOW_API_KEY`; never enter credentials into an AI conversation. Existing API-key logins work only while API access and API keys remain enabled. Older CLI releases may still prompt for a key; upgrade to CLI 0.11.0 or newer. Then run `supaflow workspaces select` and verify the selected workspace.
+If needed, run `supaflow auth login` in your own terminal. CLI 0.8.0+ opens browser login with PKCE. Review the account, organization, and permissions in the browser. API keys remain optional for headless use through `SUPAFLOW_API_KEY`; never enter credentials into an AI conversation. Existing API-key logins work only while API access and API keys remain enabled. Older CLI releases may still prompt for a key; upgrade to CLI 0.13.0 or newer. Then run `supaflow workspaces select` and verify the selected workspace.
 
 ```bash
 codex plugin marketplace add https://github.com/supaflow-labs/supaflow-ai-plugins.git
