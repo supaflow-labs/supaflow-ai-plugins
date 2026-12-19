@@ -14,14 +14,9 @@ The listing links to the [ChatGPT setup guide](https://www.supa-flow.io/agentic-
 
 ## Sync the public skills
 
-Edit the hosted Codex tree in `plugins/supaflow/skills/`. Keep the two pinned public CLI skills in sync with their reviewed upstream and the copies in `vendors/openai/skills/` used for Cortex. Run these commands with PyYAML installed. The first refreshes the standalone Claude package. The second compares it with the Codex source without writing.
+Edit the hosted Codex tree in `plugins/supaflow/skills/`. The OpenAI builder reads it directly. [Check the generated MCP catalogs](../../README.md#check-the-mcp-skill-catalogs) after editing detailed workflows. The [standalone Claude package](../claude/README.md) bundles only its fallback workflow and safety reference.
 
-Both PR workflows compare the hosted skill trees and the local `manage-supaflow-agent` directories, including references. Keep `local-mcp.md` only in the two Code packages. Copy changes to that file from the local Codex skill into the local Claude skill. Use matching branch names in both first-party repositories for coordinated changes. CI checks the matching branch if present, otherwise main. Re-run the first check once both branches are pushed. Review both diffs and update the affected manifests before release.
-
-```bash
-python scripts/sync_hosted_skills.py ../supaflow-claude-plugin --write
-python scripts/sync_hosted_skills.py ../supaflow-claude-plugin
-```
+Keep the two public CLI skills aligned with their reviewed upstream, the local Code package, and the copies in `vendors/openai/skills/` used for Cortex. Keep `local-mcp.md` only in the two Code packages. CI compares the local `manage-supaflow-agent` directories across the two plugin repositories, using matching branch names when present and main otherwise. Coordinated edits to that directory need paired branches. Detailed hosted workflow edits do not require a Claude plugin update.
 
 ## Prepare a public skills update
 

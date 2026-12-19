@@ -9,6 +9,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = ROOT / "plugins" / "supaflow"
+CODE_SKILLS = {
+    "manage-supaflow-agent", "build-supaflow-connector", "using-supaflow-code",
+    "supaflow-code-datasources", "supaflow-code-pipelines", "supaflow-code-jobs",
+    "supaflow-code-schedules",
+}
 EXPECTED_MCP_URL = "https://app.supa-flow.io/mcp"
 EXPECTED_OPENAI_APP_ID = "asdk_app_6abadf90c69881919b46c92f36bcfc99"
 EXPECTED_TOOLS = [
@@ -125,8 +130,7 @@ def validate_code_package(package: Path) -> None:
         "mcpServers": {"supaflow-local": {"type": "stdio", "command": "supaflow", "args": ["mcp"]}},
     }:
         raise ValueError("Supaflow Code must launch only the existing local CLI MCP server")
-    expected_skills = {"manage-supaflow-agent", "build-supaflow-connector", "using-supaflow-code", "supaflow-code-datasources", "supaflow-code-pipelines", "supaflow-code-jobs", "supaflow-code-schedules"}
-    if {p.parent.name for p in (package / "skills").glob("*/SKILL.md")} != expected_skills:
+    if {p.parent.name for p in (package / "skills").glob("*/SKILL.md")} != CODE_SKILLS:
         raise ValueError("Supaflow Code workflow inventory is incomplete")
     if extension.get("onboardingSkill") != "./skills/using-supaflow-code/SKILL.md":
         raise ValueError("Supaflow Code setup must invoke its local entry skill")
@@ -139,17 +143,15 @@ def main() -> None:
     from build_cortex_submission import source_files, validate_bundle
     validate_bundle(source_files(), draft=True)
     codex = read_json(PLUGIN / ".codex-plugin" / "plugin.json")
-    claude = read_json(PLUGIN / ".claude-plugin" / "plugin.json")
     app = read_json(PLUGIN / ".app.json")
-    mcp = read_json(PLUGIN / ".mcp.json")
     contract = read_json(ROOT / "contracts" / "hosted-tools.json")
     openai = read_json(ROOT / "vendors" / "openai" / "submission-source.json")
     marketplace = read_json(ROOT / ".agents" / "plugins" / "marketplace.json")
 
-    if codex.get("name") != PLUGIN.name or claude.get("name") != PLUGIN.name:
-        raise ValueError("Plugin folder and manifest names must match")
-    if codex.get("version") != claude.get("version"):
-        raise ValueError("Codex and Claude plugin versions must match")
+    if codex.get("name") != PLUGIN.name:
+        raise ValueError("Codex plugin folder and manifest names must match")
+    if (PLUGIN / ".claude-plugin/plugin.json").exists() or (PLUGIN / ".mcp.json").exists():
+        raise ValueError("The standalone Claude package belongs in supaflow-claude-plugin")
 
     expected_app = {
         "apps": {
@@ -164,12 +166,6 @@ def main() -> None:
     if codex.get("mcpServers") is not None:
         raise ValueError("Codex must not install Supaflow as a duplicate raw MCP server")
 
-    server = mcp.get("mcpServers", {}).get("supaflow", {})
-    expected_server = {"type": "http", "url": EXPECTED_MCP_URL}
-    if server != expected_server:
-        raise ValueError(
-            "The Claude MCP config must contain only the hosted endpoint and rely on OAuth discovery"
-        )
     if openai.get("mcpEndpoint") != EXPECTED_MCP_URL:
         raise ValueError("OpenAI submission metadata MCP URL is out of sync")
 

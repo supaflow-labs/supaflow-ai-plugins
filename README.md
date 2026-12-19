@@ -10,7 +10,7 @@ The repository offers hosted Supaflow and a separate GitHub-installed Supaflow C
 | ----------------------- | ------------------------------------------------------------------------- |
 | ChatGPT / Codex         | `.codex-plugin/plugin.json`, registered OpenAI app binding, and [shared skills](vendors/openai/README.md#sync-the-public-skills) |
 | Local Codex            | `plugins/supaflow-code`: portable manifest, local stdio MCP, local workflow skills and setup checks |
-| Claude                  | `.claude-plugin/plugin.json`, shared skill, and `.mcp.json`               |
+| Claude                  | [Standalone workflow and hosted MCP](vendors/claude/README.md)          |
 | Snowflake Cortex Code CLI | Hosted OAuth candidate assembled from shared skills; [design and submission](vendors/snowflake/cortex-code/DESIGN.md) |
 | Snowflake Cortex Agents | Experimental design notes; OAuth resource forwarding is not yet validated |
 
@@ -33,7 +33,7 @@ Local Supaflow Code uses **Supaflow CLI** OAuth or **Allow API keys**, independe
 
 ## Local agent boundary
 
-The hosted plugin includes guidance for private agents and Python connectors. These workflows require a shell on the intended machine and the [Supaflow CLI](https://www.supa-flow.io/docs/cli). Agent management also requires Docker. The hosted MCP server cannot operate the local host. Agent, Docker, filesystem, process, and local log operations remain in `supaflow-cli` and its local stdio MCP server.
+The OpenAI and Codex packages include guidance for private agents and Python connectors. Claude users can find those skills in Supaflow Code. These workflows require a shell on the intended machine and the [Supaflow CLI](https://www.supa-flow.io/docs/cli). Agent management also requires Docker. The hosted MCP server cannot operate the local host. Agent, Docker, filesystem, process, and local log operations remain in `supaflow-cli` and its local stdio MCP server.
 
 ## Layout
 
@@ -61,8 +61,31 @@ Then validate the Codex plugin package with the current OpenAI plugin validator 
 For CoCo, follow [the build and submission checklist](vendors/snowflake/cortex-code/SUBMISSION.md).
 The builder emits a self-contained directory and ZIP, excludes other providers'
 bindings, and adapts its dedicated hosted workflows with CoCo catalog metadata without
-editing the ChatGPT/Claude sources. Draft artifacts cannot be released
+editing the shared sources. Draft artifacts cannot be released
 without a dedicated registered public client ID and the live OAuth checks.
+
+### Check the MCP skill catalogs
+
+Edit the Markdown under `plugins/supaflow/skills` or `plugins/supaflow-code/skills`.
+With PyYAML in your virtual environment and both server checkouts alongside this
+repository, compare their generated files with the sources:
+
+```bash
+python scripts/build_mcp_skills.py hosted ../supaflow-app/src/lib/server/mcpSkills.generated.json
+python scripts/build_mcp_skills.py local ../supaflow-cli/src/mcp/mcpSkills.generated.json
+python -m unittest discover -s scripts -p 'test_mcp_skills.py'
+```
+
+Add `--write` to the affected command to regenerate its snapshot. Review the
+diff and run the server's MCP tests. The exporter packages references within
+each skill's resource root. Hosted skills exclude agent management and connector
+development. Local skills use the CLI and work without the Codex setup script.
+
+The hosted Claude plugin has a separate workflow for clients without MCP skills. The detailed hosted catalog must exclude that fallback. Both updated servers advertise skills by default. Clients that use only tools can
+continue calling them directly. When a plugin bundles the same skills, a
+client may offer both copies. Check which source the client loads when
+testing a plugin. Reading a skill does not grant tool permissions or count
+as user confirmation.
 
 ### Test all hosted tools through MCP Inspector
 
