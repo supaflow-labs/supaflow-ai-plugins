@@ -32,7 +32,8 @@ class SubmissionBundleTests(unittest.TestCase):
                 self.assertIn(b"../manage-supaflow-agent/SKILL.md", files["skills/using-supaflow/SKILL.md"])
                 self.assertIn("skills/manage-supaflow-agent/SKILL.md", files)
                 manifest = validate_bundle(files)
-                self.assertEqual(manifest["version"], "1.3.9")
+                self.assertEqual(manifest["version"], "1.3.10")
+                self.assertTrue(manifest["extensions"]["com.openai"]["publication"]["release_notes"].strip())
                 listing = manifest["extensions"]["com.openai"]["interface"]
                 self.assertEqual(listing["displayName"], "Supaflow Data")
                 self.assertEqual(listing["developerName"], "Supaflow, LLC")

@@ -1,5 +1,9 @@
 # Supaflow public skills update
 
+## Version 1.3.10 pipeline previews and job summaries
+
+Verify the saved update retains all 17 skills, the setup entry and the original Supaflow app connection. Preview a selection change on a pipeline with excluded columns and an empty intermediate page. Check that the preview retains the exclusions, follows every page and stops without saving. For a finished job, compare the reported rows read and written with the two totals in `jobs_get`. A recorded zero must stay zero and an absent total must appear as unavailable. Routine totals require no log fetch.
+
 ## Version 1.3.9 listing and prerequisites
 
 In the saved update, check the Supaflow Data title, retro cube and all three starter prompts. Inspect the linked app card separately. Keep the existing app binding and verify that the first prompt checks workspaces and available connections without changing anything. Test setup with ChatGPT disabled and enabled under **Settings > Admin > API Access** in an approved test account.
