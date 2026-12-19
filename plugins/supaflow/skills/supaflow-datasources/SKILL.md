@@ -1,6 +1,6 @@
 ---
 name: supaflow-datasources
-description: Discover, inspect, configure, test, and refresh Supaflow datasources through hosted MCP. Use when the user asks about sources, destinations, connector types, credentials, or discovered objects.
+description: Discover, configure, test, refresh, enable, disable or delete Supaflow datasources through hosted MCP. Use when the user asks about sources, destinations, connector types, credentials or discovered objects.
 ---
 
 # Hosted datasources
@@ -27,6 +27,7 @@ For edits, follow [edit authorization](../using-supaflow/safety.md#edit-authoriz
 
 ## Test, maintenance, and deletion
 
+- Read `datasources_get` before changing state. For an authorized change, use `datasources_disable` on an active connection or `datasources_enable` on an inactive one. Skip a change already in effect. Never activate a draft to bypass a failed test. Reread the same ID to verify state.
 - `datasources_test` and `datasources_refresh` enqueue jobs; follow `jobs_status` then `jobs_get` for the returned ID. Failed tests must be diagnosed before retrying or creating dependent pipelines.
 - `datasources_reset_catalog` is exceptional recovery, not ordinary discovery. Immediately confirm the exact datasource and maintenance impact. Poll `datasources_catalog_reset_status` until `catalog_reset.maintenance_active` is false, then reread the catalog and affected pipeline selections. A terminal job alone is insufficient.
-- Before `datasources_delete`, resolve the target, explain dependent pipeline impact, and obtain explicit confirmation immediately before the call. Verify the returned/live deletion state.
+- Before `datasources_delete`, resolve the target, explain the impact on dependent projects and pipelines, and obtain explicit confirmation immediately before the call. Verify the returned/live deletion state.

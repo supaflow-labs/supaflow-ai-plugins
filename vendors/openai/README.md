@@ -14,9 +14,7 @@ The listing links to the [ChatGPT setup guide](https://www.supa-flow.io/agentic-
 
 ## Sync the public skills
 
-Edit the hosted Codex tree in `plugins/supaflow/skills/`. The OpenAI builder reads it directly. [Check the generated MCP catalogs](../../README.md#check-the-mcp-skill-catalogs) after editing detailed workflows. The [standalone Claude package](../claude/README.md) bundles only its fallback workflow and safety reference.
-
-Keep the two public CLI skills aligned with their reviewed upstream, the local Code package, and the copies in `vendors/openai/skills/` used for Cortex. Keep `local-mcp.md` only in the two Code packages. CI compares the local `manage-supaflow-agent` directories across the two plugin repositories, using matching branch names when present and main otherwise. Coordinated edits to that directory need paired branches. Detailed hosted workflow edits do not require a Claude plugin update.
+Edit the [hosted Codex tree](../../plugins/supaflow/skills) for detailed hosted workflows. The ZIP builder reads it directly. For the [two public CLI skills](../../docs/plugin-skills.md#update-the-two-public-cli-skills), edit upstream and sync the reviewed copies and pins. The copies under `vendors/openai/skills/` feed the CoCo builder. [Check the generated MCP catalogs](../../docs/plugin-skills.md#regenerate-and-verify) after changes.
 
 ## Prepare a public skills update
 

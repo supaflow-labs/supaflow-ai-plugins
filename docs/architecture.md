@@ -21,8 +21,8 @@ Local CLI / local stdio MCP ─> local Docker agent and local filesystem
 The separate `plugins/supaflow-code` package is a local Codex client of the existing CLI/stdio runtime, not another server implementation. It has no hosted app binding or package-owned OAuth client. Browser OAuth is handled by the installed CLI; stdio MCP reuses that local login and its token refresh, while API keys remain optional. Its `supaflow-local` server name distinguishes it from the hosted edition. Setup runs explicitly through skill guidance and a read-only helper, without a SessionStart hook. Do not confuse configured CLI credentials with a successful remote authorization check; validate workspace access before operations.
 
 The packaging repository contains no business logic and no credentials. The
-ChatGPT/Codex package binds to the registered Supaflow OpenAI app, while Claude
-discovers OAuth from the hosted MCP endpoint. Supported vendors connect to the
+hosted Codex package binds to the registered Supaflow OpenAI app. The ChatGPT
+ZIP and hosted Claude plugin declare the remote MCP URL. Supported vendors connect to the
 same stable hosted endpoint; only their packaging and registration mechanisms
 differ. The hosted CoCo candidate is assembled separately under
 `vendors/snowflake/cortex-code`; its dedicated public OAuth client and
@@ -32,14 +32,12 @@ experimental Cortex Agent integration remains separate.
 
 ## Packaging CLI guidance alongside MCP
 
-OpenAI ships one plugin with the hosted app, setup and pipeline skills, and CLI skills for standalone Python connector authoring and private agent management. The OpenAI ZIP reads 17 skills and two references directly from the hosted Codex tree. The [Claude package](../vendors/claude/README.md) bundles a distinct workflow and safety reference. The hosted MCP catalog supplies the detailed workflows on supported clients. See [catalog generation](../README.md#check-the-mcp-skill-catalogs). Agent management additionally requires Docker access on the intended agent host. The connector skill checks local execution and CLI availability before creating files. Check template support for structured destinations and the installed Python packages for SDK suites before reporting coverage. Hosted operations use the app independently. The optional Supaflow Code edition provides the separate CLI-backed stdio server.
-
-| Client | Package behavior |
-| --- | --- |
-| ChatGPT and Codex | Ship the hosted app and the CLI-aware Python connector skill together. Every workspace operation uses the selected workspace ID. |
-| Local Codex | Supaflow Code declares `requires_local_executor` for the package. Its setup gate checks execution on the intended machine, the CLI, and workspace access before account operations. |
-| Claude Code | The marketplace offers separate hosted and local packages. Supaflow Code resolves the local server or CLI before acting. Claude's skill `compatibility` field describes prerequisites but the client does not enforce it. [Claude skill reference](https://code.claude.com/docs/en/skills#frontmatter-reference) |
-| Cortex Code | One package carries hosted MCP, SQL-based Native App setup and two local CLI skills. Snowsight and cloud sessions hand off local work. Local CoCo CLI must verify the intended host and tools before acting. |
+The [plugin and skill guide](plugin-skills.md) maps each package to its
+source files and the workflows delivered by each MCP server. Bundling CLI
+guidance does not give a hosted session local execution access. Check the
+intended machine and CLI before creating files. Agent management also requires
+Docker on the agent host. Check template support for structured destinations
+and the installed Python packages for SDK suites before reporting coverage.
 
 For the CoCo local workflows, exercise CLI present, CLI missing, and shell restricted on the intended host before advertising support. Check discovery from Desktop too. A shell on a remote executor proves nothing about access to the user's agent machine. Local authentication and workspace selection apply to operations against the account. An available local executable can display command help offline.
 

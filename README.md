@@ -4,14 +4,16 @@ Use [Supaflow Data](https://www.supa-flow.io) with ChatGPT, Codex, or Claude to 
 
 For hosted setup, choose [ChatGPT](https://www.supa-flow.io/agentic-data-pipelines/chatgpt-plugin) or [Claude](https://www.supa-flow.io/agentic-data-pipelines/claude-plugin). For Codex, [choose the hosted or local edition](#install-in-codex).
 
-The repository offers hosted Supaflow and a separate GitHub-installed Supaflow Code package for local Codex. Vendor-specific public submission material stays separate:
+Maintainers can use the [plugin and skill guide](docs/plugin-skills.md) to find
+the source for each workflow, add a skill and regenerate the MCP catalogs.
 
 | Target                  | Packaging                                                                 |
 | ----------------------- | ------------------------------------------------------------------------- |
-| ChatGPT / Codex         | `.codex-plugin/plugin.json`, registered OpenAI app binding, and [shared skills](vendors/openai/README.md#sync-the-public-skills) |
+| ChatGPT                 | [Public ZIP](vendors/openai/README.md) with hosted MCP and skills from the hosted Codex tree |
+| Hosted Codex            | [Supaflow](plugins/supaflow) with a registered OpenAI app binding and the same skills |
 | Local Codex            | `plugins/supaflow-code`: portable manifest, local stdio MCP, local workflow skills and setup checks |
 | Claude                  | [Standalone workflow and hosted MCP](vendors/claude/README.md)          |
-| Snowflake Cortex Code CLI | Hosted OAuth candidate assembled from shared skills; [design and submission](vendors/snowflake/cortex-code/DESIGN.md) |
+| Snowflake Cortex Code CLI | [CoCo workflows and Native App setup](vendors/snowflake/cortex-code/DESIGN.md) plus the two adapted public CLI skills |
 | Snowflake Cortex Agents | Experimental design notes; OAuth resource forwarding is not yet validated |
 
 The hosted Codex and Claude targets connect to `https://app.supa-flow.io/mcp`. Supaflow Code instead launches the installed `supaflow mcp` locally; it does not use that hosted connection. The hosted server exposes the reviewed Supaflow control plane: workspace and connector discovery, safe datasource management including restoration-aware catalog reset, project and pipeline management, pipeline runs, job monitoring/cancellation, and schedules. The CoCo candidate uses the same hosted endpoint with a dedicated public OAuth client; live CoCo authorization and refresh remain release gates. Cortex Agents are a separate experimental target.
@@ -66,26 +68,11 @@ without a dedicated registered public client ID and the live OAuth checks.
 
 ### Check the MCP skill catalogs
 
-Edit the Markdown under `plugins/supaflow/skills` or `plugins/supaflow-code/skills`.
-With PyYAML in your virtual environment and both server checkouts alongside this
-repository, compare their generated files with the sources:
-
-```bash
-python scripts/build_mcp_skills.py hosted ../supaflow-app/src/lib/server/mcpSkills.generated.json
-python scripts/build_mcp_skills.py local ../supaflow-cli/src/mcp/mcpSkills.generated.json
-python -m unittest discover -s scripts -p 'test_mcp_skills.py'
-```
-
-Add `--write` to the affected command to regenerate its snapshot. Review the
-diff and run the server's MCP tests. The exporter packages references within
-each skill's resource root. Hosted skills exclude agent management and connector
-development. Local skills use the CLI and work without the Codex setup script.
-
-The hosted Claude plugin has a separate workflow for clients without MCP skills. The detailed hosted catalog must exclude that fallback. Both updated servers advertise skills by default. Clients that use only tools can
-continue calling them directly. When a plugin bundles the same skills, a
-client may offer both copies. Check which source the client loads when
-testing a plugin. Reading a skill does not grant tool permissions or count
-as user confirmation.
+Both servers advertise skills by default. Check [which skills each server
+offers](docs/plugin-skills.md#hosted-mcp), then [regenerate and verify the
+affected catalogs](docs/plugin-skills.md#regenerate-and-verify). The hosted
+Claude plugin keeps a single fallback workflow. Detailed hosted skill edits
+belong here and require no copy into the Claude repository.
 
 ### Test all hosted tools through MCP Inspector
 
