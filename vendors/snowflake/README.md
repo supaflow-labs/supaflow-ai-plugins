@@ -4,7 +4,8 @@
 
 [Cortex Code design](cortex-code/DESIGN.md) and
 [submission preparation](cortex-code/SUBMISSION.md) describe the hosted CoCo CLI
-plugin. It reuses the shared hosted skills and `https://app.supa-flow.io/mcp`,
+plugin. It combines [CoCo-specific workflows](cortex-code/skills) and two
+adapted public CLI skills. It connects to `https://app.supa-flow.io/mcp`
 with a dedicated public PKCE client and an independent `cortex_code` access
 grant. Build its self-contained directory and ZIP with
 `scripts/build_cortex_submission.py`. Live OAuth, refresh, and client behavior

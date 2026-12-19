@@ -12,7 +12,7 @@ Prefer the package's `supaflow-local` stdio MCP tools. Resolve actual host/plugi
 ## Select the workflow
 
 - Datasource creation, credential configuration, and catalogs: [datasources](../supaflow-code-datasources/SKILL.md).
-- Pipeline plans, object scope, edits, and syncs: [pipelines](../supaflow-code-pipelines/SKILL.md).
+- Pipeline plans, object scope, edits, syncs and project deletion: [pipelines](../supaflow-code-pipelines/SKILL.md).
 - Job polling, metrics, diagnostics, and cancellation: [jobs](../supaflow-code-jobs/SKILL.md).
 - Cron, timezone, and execution history: [schedules](../supaflow-code-schedules/SKILL.md).
 - For Docker agent diagnostics, lifecycle changes and connector deployment, start with the [agent workflow](../manage-supaflow-agent/SKILL.md).
@@ -21,7 +21,7 @@ For a pipeline request, discover existing connections and duplicates before prop
 
 ## Work with a dbt project
 
-Find the project with `dbt_projects_list` or import it with `dbt_projects_import` and wait for revision 1. For a Git-bound project, use `dbt_git_status` to locate the personal branch or create one with `dbt_git_branch`. Read the source tree and existing schema YAML before editing. Call `dbt_files_save` for the model SQL and again for its tests, passing the revision returned by the preceding save.
+Find the project with `dbt_projects_list` and inspect it with `dbt_projects_get`, or import it with `dbt_projects_import` and wait for the import job and revision 1. For a Git-bound project, select a personal branch before editing. Inspect the tree with `dbt_files_list` and read existing SQL and schema YAML with `dbt_files_get`. Call `dbt_files_save` for the model SQL and again for its tests, passing the revision returned by the preceding save.
 
 Check the local MCP tool list first. If the named command is missing, upgrade to a CLI version that lists the named command in `supaflow dbt --help`, then restart the stdio session.
 
@@ -42,11 +42,26 @@ Each command queues a job for `project_id` and accepts optional `vars` (a JSON o
 
 Before queuing `dbt_compile` or `dbt_docs_generate`, check whether the selected project macros can write to the warehouse. Obtain explicit user confirmation of the target and scope for warehouse writes, stored test failures, and overwrites of source files or documentation. Confirm any full refresh explicitly. To validate a model, queue `dbt_compile`, `dbt_run`, and `dbt_test` with its selector in sequence. Wait for each job and read `dbt_run_results` by job ID. Report each requested test's status and failure count. Missing artifacts or zero matching tests leave validation incomplete.
 
-For a scratch project use `projects_create` with `type: "transformation"` and the selected destination. While the project is provisioning, poll the returned `init_job_id` with `jobs_status` until successful before listing or editing files. Inspect a failed initialization before continuing. For Git, inspect `dbt_git_status`, create the personal branch with `dbt_git_branch` and its current status token, then wait for the returned job to succeed before editing. To switch an existing branch, pass its name, `expected_revision` from the current `branch.workspace_revision`, and `binding_sha256` from `repository.binding_sha256`. Read `revision` from `dbt_files_list` after the branch is ready for the first save, then chain the revision returned by each save.
+Use `dbt_runs_list` to find a docs generation job for `dbt_docs_get` and `dbt_lineage`. For confirmed description changes use `dbt_docs_save` with that job ID, model path and reviewed `expected_revision`. Use `dbt_catalog` for warehouse metadata and `dbt_preview` to inspect materialized rows.
 
-For commit or discard, review the diff and select only the intended paths from fresh status. For each path map `M` or `U` to `kind: "upsert"` and `D` to `kind: "delete"`. Copy `workingBlobSha256` and `headBlobSha256` to `expected_working_blob_sha256` and `expected_head_blob_sha256`, preserving nulls. Pass these changes and `statusToken` as `status_token`. Before `dbt_git_discard`, show the branch and selected paths, explain that their working changes will be lost, and obtain explicit confirmation. Read the linked account from `dbt_git_status` at `credentialGate.selectedCredentialId`. When its state is `selection_required`, ask which compatible account to use and pass its ID from `credentialGate.compatibleAccounts[].id`. For `dbt_git_commit` include the message and linked `credential_id`. Wait for the job and refresh status. Push only when the user authorizes the branch and remote, using `dbt_git_push` with the linked account and fresh token. Reinspect status and diffs after a conflict.
+For a scratch project use `projects_create` with `type: "transformation"` and the selected destination. While the project is provisioning, poll the returned `init_job_id` with `jobs_status` until successful before listing or editing files. Inspect a failed initialization before continuing.
 
-Use `dbt_runs_list` to find a docs generation job for `dbt_docs_get`, `dbt_lineage`, and the published metadata in `dbt_catalog`. Use `dbt_preview` to inspect materialized rows.
+## Work with dbt Git branches
+
+- Start with `dbt_git_status`. Pass its `statusToken` as `status_token`. To create a personal branch use `dbt_git_branch` with its name and current token. Wait for the job to succeed before editing. To switch to an existing branch use `dbt_git_switch` with `name`, `expected_revision` from `branch.workspace_revision` and `binding_sha256` from `repository.binding_sha256`. Verify the returned branch. Read `revision` from `dbt_files_list` before the first save and use each returned revision for the next save.
+- For commit, pull or push, use the linked `credential_id` from `credentialGate.selectedCredentialId`. If `credentialGate.state` is `selection_required`, ask which compatible account to use. Refresh `dbt_git_status` with its `credentialGate.compatibleAccounts[].id` as `credential_id` before reviewing changes.
+- Before commit or discard, review each intended path with `dbt_git_diff` using `path` and the current `status_token`. Select only reviewed paths from the same status. Map `M` or `U` to `kind: "upsert"` and `D` to `kind: "delete"`. Copy `workingBlobSha256` and `headBlobSha256` to `expected_working_blob_sha256` and `expected_head_blob_sha256`, preserving nulls. Pass these changes and the same token. Include the message and linked account for `dbt_git_commit`. Before `dbt_git_discard`, show the branch and paths, explain which working changes will be lost and obtain explicit confirmation.
+- Only for the authorized branch, remote and direction, use `dbt_git_pull` to bring in remote commits or `dbt_git_push` to send local commits. Both require a fresh `status_token` and linked `credential_id`.
+
+For every Git operation that returns a `job_id`, poll `jobs_status` until terminal, check success and refresh Git status before continuing. Reread the file revision after a pull. On conflict, stop and review fresh diffs. Never discard changes automatically.
+
+## Build a Python connector with local MCP
+
+Follow the [connector workflow](../build-supaflow-connector/SKILL.md) first. Require shell access on the intended development machine even when tools are visible. No workspace login is needed for authoring.
+
+- Check default prerequisites offline with `connectors_doctor` using `prerequisites: true` and no project directory. Scaffold with `connectors_init` only after readiness passes.
+- Use `connectors_lock` with `check: true` to verify locks. Refresh locks or upgrade the runtime only when authorized. Verify the manifest with `connectors_manifest_check`. Use `connectors_manifest_generate` only for an intended rewrite.
+- Use `connectors_check` for project validation and `connectors_test` for fixture tests. Live tests require separate authorization. Finish with `connectors_build` and report the artifact path. Deployment requires a separate request.
 
 ## Safety and execution
 

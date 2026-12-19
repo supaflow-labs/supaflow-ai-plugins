@@ -19,6 +19,52 @@ class McpSkillsTests(unittest.TestCase):
         cls.hosted = build.catalog("hosted")
         cls.local = build.catalog("local")
 
+    def test_every_tool_has_a_workflow_on_its_own_server(self):
+        hosted = set(json.loads((ROOT / "contracts/hosted-tools.json").read_text())["tools"])
+        # The CLI waits for catalog restoration itself. Each server also tests
+        # its generated catalog against its own actual tool registry.
+        hosted_only = {"datasources_catalog_reset_status"}
+        local_only = {
+            "workspaces_select", "agent_status", "agent_logs", "agent_start", "agent_upgrade",
+            "agent_stop", "agent_remove", "connectors_doctor", "connectors_init", "connectors_lock",
+            "connectors_check", "connectors_test", "connectors_build", "connectors_manifest_check",
+            "connectors_manifest_generate",
+        }
+        local = (hosted - hosted_only) | local_only
+        for surface, files, expected, excluded in [
+            ("hosted", self.hosted, hosted, local_only),
+            ("local", self.local, local, hosted_only),
+        ]:
+            with self.subTest(surface=surface):
+                # Count exact tool names and calls in workflow bodies. Safety
+                # lists, response tables and generated copies cannot fill gaps.
+                workflows = [body.split("---\n", 2)[2] for path, body in files.items()
+                             if path.endswith("/SKILL.md")]
+                if surface == "local":
+                    workflows.extend([files["using-supaflow-code/setup.md"],
+                                      files["manage-supaflow-agent/local-mcp.md"]])
+                used = set(re.findall(r"`([a-z][a-z0-9_]*)(?=`|\()", "\n".join(workflows)))
+                self.assertFalse(expected - used, f"Missing {surface} guidance: {sorted(expected - used)}")
+                self.assertFalse(excluded & used, f"Wrong server for {surface}: {sorted(excluded & used)}")
+
+    def test_git_and_project_changes_keep_their_scope_and_confirmation(self):
+        for files, entry, pipelines, project_id, count in [
+            (self.hosted, "using-supaflow", "supaflow-pipelines", "projectId", "pipelineCount"),
+            (self.local, "using-supaflow-code", "supaflow-code-pipelines", "project.id", "pipeline_count"),
+        ]:
+            with self.subTest(entry=entry):
+                git = files[f"{entry}/SKILL.md"]
+                self.assertRegex(git, r"`dbt_git_switch`.*`branch.workspace_revision`.*`repository.binding_sha256`")
+                self.assertRegex(git, r"`dbt_git_diff`.*`path`.*`status_token`")
+                self.assertRegex(git, r"`dbt_git_pull`.*`status_token`.*`credential_id`")
+                self.assertRegex(git, r"Before `dbt_git_discard`[^.]*explicit confirmation")
+                guide = files[f"{pipelines}/SKILL.md"]
+                deletion = next(line for line in guide.splitlines() if "`projects_delete`" in line)
+                self.assertIn(f"`{project_id}`", deletion)
+                self.assertIn(f"`{count}`", deletion)
+                self.assertRegex(deletion, r"`pipelines_list`.*explicit confirmation immediately before `projects_delete`")
+                self.assertIn("`projects_list`", deletion.split("`projects_delete`")[1])
+
     def test_approved_inventory_and_standalone_references(self):
         self.assertNotIn("supaflow-workflow/SKILL.md", self.hosted, "Reserved for Claude's bundled fallback")
         for files, expected in [(self.hosted, HOSTED_SKILLS), (self.local, CODE_SKILLS)]:

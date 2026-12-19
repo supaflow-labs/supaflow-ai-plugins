@@ -27,11 +27,11 @@ CoCo CLI + Supaflow plugin
 ## Packaging
 
 Provider source stays here. `scripts/build_cortex_submission.py` assembles one
-self-contained directory and review ZIP. It derives the `setup` and
-`using-supaflow` skills from `plugins/supaflow`, applying CoCo catalog frontmatter
+self-contained directory and review ZIP. It reads the `setup` and
+`using-supaflow` skills from [this directory's skills folder](skills), applying CoCo catalog frontmatter
 from `skill-frontmatter.json`. The setup skill names the bundled workflow
 skill instead of linking outside its own directory. The router adds environment-specific routes. The two local skills reuse the
-digest-pinned public Markdown sources and prepend the CoCo host gate.
+digest-pinned [public CLI skill copies](../../openai/skills) and prepend the CoCo host gate.
 The five-skill package also includes the SQL-based Native App setup skill.
 OpenAI bindings, Claude
 manifests, local executors, and contributor runbooks are excluded.

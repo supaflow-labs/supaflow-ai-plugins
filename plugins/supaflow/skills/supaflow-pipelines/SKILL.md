@@ -1,6 +1,6 @@
 ---
 name: supaflow-pipelines
-description: Discover, inspect, create, edit, delete, and sync Supaflow pipelines using hosted MCP. Use when the user asks to move data between a source and destination, review selected objects, or run a pipeline.
+description: Discover, create, edit, enable, disable, delete or sync Supaflow pipelines using hosted MCP. Use for project deletion, moving data between a source and destination, reviewing selected objects or running a pipeline.
 ---
 
 # Hosted pipelines
@@ -14,7 +14,7 @@ Follow [the connection/workspace gate](../using-supaflow/SKILL.md), [safety rule
 - Use `pipelines_schema_list` for selected objects. Advance offset by limit while `has_more` is true, even if `objects` is empty or shorter than limit; selected objects can be sparse across a large catalog. Keep `all: false` unless the user needs deselected objects. Use `with_fields: true` when reviewing or editing field selection.
 - For a complete selection, start at offset 0 and keep one fixed limit and the same workspace, pipeline, and filters throughout. After each response, the only next offset is the current offset plus that limit. For limit 200 the requests must be 0, 200, 400, 600, 800, 1000, 1200, and so on, stopping at the first response with `has_more: false`. Do not jump ahead, probe a distant offset, binary-search the catalog end, or infer completion from finding the expected object names. A false response from a distant probe does not prove that intervening pages were read. If interrupted, report a partial inventory rather than claiming completeness.
 - For object names alone, use `with_fields: false`. Explain that this compact view cannot show exclusions. Identify excluded columns only from the detailed view. In both views, use only `has_more` to decide whether to continue. Do not fetch unrelated catalogs or jobs to find the last page.
-- Report only the saved metadata and object selection returned. Full saved configuration is not exposed by `pipelines_get`; say so rather than substituting new-pipeline defaults from `pipelines_init`.
+- Report only the saved metadata and object selection returned. Full saved configuration is not exposed by `pipelines_get`. Use `pipelines_init` with a source and project only to inspect defaults for a new pipeline.
 
 ## Create a pipeline
 
@@ -34,11 +34,13 @@ Follow [the connection/workspace gate](../using-supaflow/SKILL.md), [safety rule
 
 ## Edit and delete
 
+- For an authorized state change, read `pipelines_get`. Use `pipelines_enable` to resume an inactive pipeline or `pipelines_disable` to pause an active one. Verify the state by ID. Neither request authorizes a sync or cancellation of a running job.
 - Before `pipelines_edit`, follow [edit authorization](../using-supaflow/safety.md#edit-authorization), read the target, show the exact supported patch, obtain authorization for those changes, and reread metadata. Do not claim to verify full saved config when the get result lacks it.
 - For selection changes, read the exact pipeline and call `pipelines_schema_list` with `with_fields: true` on every page. Include `all: true` for additions. For each selected object, identify its saved exclusions or the explicit value `fields: null` or `fields: []`. If the `fields` key is missing, retry that page once. If still missing, report the object and stop before preview or approval.
 - Verify each proposed addition by exact `fully_qualified_name` and `selected: false` before previewing the diff or asking for approval. Report existing selections as unchanged. If a match is missing or ambiguous, stop and ask for clarification without refreshing the catalog.
 - Show the verified selection diff, preserving unrelated fields. Obtain approval before `pipelines_schema_select` or `pipelines_schema_add`. After saving, reread the complete selected-object pages to verify the change.
 - Before `pipelines_delete`, show the exact name/ID and scope, explain the deletion, and obtain explicit confirmation immediately before the call. Verify the live deleted state or complete inventory; do not mistake a missing first-page entry for deletion.
+- For project deletion, resolve the project ID and type with `projects_list`. Match `projectId` across all `pipelines_list` pages and check against `pipelineCount`. Stop if the scope is uncertain. Show the project and pipelines that will be soft-deleted. Obtain explicit confirmation immediately before `projects_delete`. Check the returned ID and deleted state, then verify the project is absent from a complete `projects_list` result.
 
 ## Run one normal sync and monitor
 
