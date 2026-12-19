@@ -13,7 +13,7 @@ Follow [the connection/workspace gate](../using-supaflow/SKILL.md), [safety rule
 - Hosted metadata uses `sourceDatasourceId`, `sourceName`, `destinationDatasourceId`, `destinationName`, `projectId`, and `projectName`. Do not apply the local command's nested source/destination contract.
 - Use `pipelines_schema_list` for selected objects. Advance offset by limit while `has_more` is true, even if `objects` is empty or shorter than limit; selected objects can be sparse across a large catalog. Keep `all: false` unless the user needs deselected objects. Use `with_fields: true` when reviewing or editing field selection.
 - For a complete selection, start at offset 0 and keep one fixed limit and the same workspace, pipeline, and filters throughout. After each response, the only next offset is the current offset plus that limit. For limit 200 the requests must be 0, 200, 400, 600, 800, 1000, 1200, and so on, stopping at the first response with `has_more: false`. Do not jump ahead, probe a distant offset, binary-search the catalog end, or infer completion from finding the expected object names. A false response from a distant probe does not prove that intervening pages were read. If interrupted, report a partial inventory rather than claiming completeness.
-- When only object names are requested, use `with_fields: false` to avoid oversized field responses. Do not fetch unrelated catalogs or jobs to discover a pagination boundary; the schema response's `has_more` is sufficient.
+- For object names alone, use `with_fields: false`. Explain that this compact view cannot show exclusions. Identify excluded columns only from the detailed view. In both views, use only `has_more` to decide whether to continue. Do not fetch unrelated catalogs or jobs to find the last page.
 - Report only the saved metadata and object selection returned. Full saved configuration is not exposed by `pipelines_get`; say so rather than substituting new-pipeline defaults from `pipelines_init`.
 
 ## Create a pipeline
@@ -35,7 +35,8 @@ Follow [the connection/workspace gate](../using-supaflow/SKILL.md), [safety rule
 ## Edit and delete
 
 - Before `pipelines_edit`, follow [edit authorization](../using-supaflow/safety.md#edit-authorization), read the target, show the exact supported patch, obtain authorization for those changes, and reread metadata. Do not claim to verify full saved config when the get result lacks it.
-- For selection changes, read the exact pipeline and its current objects and fields. To add objects, use `pipelines_schema_list` with `all: true` and `with_fields: true` on every page. This returns both the saved selection and available catalog objects. Verify each proposed addition by exact `fully_qualified_name` and `selected: false` before previewing the diff or asking for approval. Report existing selections as unchanged. If a match is missing or ambiguous, stop and ask for clarification without refreshing the catalog.
+- For selection changes, read the exact pipeline and call `pipelines_schema_list` with `with_fields: true` on every page. Include `all: true` for additions. For each selected object, identify its saved exclusions or the explicit value `fields: null` or `fields: []`. If the `fields` key is missing, retry that page once. If still missing, report the object and stop before preview or approval.
+- Verify each proposed addition by exact `fully_qualified_name` and `selected: false` before previewing the diff or asking for approval. Report existing selections as unchanged. If a match is missing or ambiguous, stop and ask for clarification without refreshing the catalog.
 - Show the verified selection diff, preserving unrelated fields. Obtain approval before `pipelines_schema_select` or `pipelines_schema_add`. After saving, reread the complete selected-object pages to verify the change.
 - Before `pipelines_delete`, show the exact name/ID and scope, explain the deletion, and obtain explicit confirmation immediately before the call. Verify the live deleted state or complete inventory; do not mistake a missing first-page entry for deletion.
 
@@ -43,7 +44,7 @@ Follow [the connection/workspace gate](../using-supaflow/SKILL.md), [safety rule
 
 1. Read `pipelines_get` and resolve the exact pipeline in the chosen workspace. A clear user request to run that pipeline with a normal sync authorizes one run; otherwise ask for the intended run.
 2. Call `pipelines_sync` once with `identifier`, `workspace_id`, `full_resync: false`, and `reset_target: false`. Do not edit config, expand object scope, or change schedules as part of a normal sync.
-3. Capture `job_id` from the enqueue response. Poll `jobs_status` for that same ID, then use `jobs_get` and `jobs_logs` for terminal details as specified by the jobs skill.
+3. Capture `job_id` from the enqueue response. Follow the monitoring steps in `supaflow-jobs` for that same ID through the final summary.
 4. If the response is ambiguous, reconcile with `jobs_list(pipeline_id)` before any further mutation. Do not blindly repeat the sync or switch to a second execution surface.
 5. A failed terminal job is a completed monitoring task, not a successful sync. Report the actual root-cause message; do not retry until the cause and the user's next action are clear.
 

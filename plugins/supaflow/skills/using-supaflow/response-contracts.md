@@ -15,12 +15,12 @@ These are hosted MCP contracts, not CLI JSON contracts. Inspect actual responses
 | `pipelines_init` | `source`, `project`, `destination`, `config`; defaults for a new pipeline, not the saved config of an existing pipeline |
 | `pipelines_prepare_create` | `plan_id`, `config`, `objects_preview`, `object_count_returned`, `object_count_total`, `object_preview_truncated`, `expires_in_seconds`, `source`, `project`, `destination` |
 | `pipelines_create_from_plan` | `pipeline`; re-read metadata and selected objects to verify creation |
-| `pipelines_schema_list` | `pipeline_id`, `objects`, `limit`, `offset`, `has_more`; each object has `fully_qualified_name`, `selected`, `fields` |
+| `pipelines_schema_list` | `pipeline_id`, `objects`, `limit`, `offset`, `has_more`. Each object includes `fully_qualified_name` and `selected`. Without `with_fields: true`, the server omits `fields`. When requested, preserve `null`, `[]` or the returned field selections, including exclusions. |
 | `datasources_catalog` | `datasource_id`, `objects`, `limit`, `offset`, `refresh_job_id`; names are `fully_qualified_name` |
 | `pipelines_sync` | `job_id`, `pipeline_id`, `status` (enqueue status) |
 | `jobs_list` | `jobs`, `total`, `limit`, `offset`; newest first; filter with input `pipeline_id`, `status`, or `type` |
 | `jobs_status` | `job.id`, `job.status`, `job.statusMessage`, `job.updatedAt` |
-| `jobs_get` | `job` with `status`, `statusMessage`, `startedAt`, `endedAt`, `executionDurationMs`, and `object_details` |
+| `jobs_get` | `job` with `status`, `statusMessage`, `startedAt`, `endedAt`, `executionDurationMs` and `object_details`. Each recorded total appears independently as `job.job_response.total_rows_source` or `job.job_response.total_rows_destination`. If neither exists, the server omits `job.job_response`. |
 | `jobs_logs` | `job.id`, `job.status`, `job.response`; stored control-plane response, not local filesystem logs; `response` can be null |
 | `schedules_list` | `schedules`, `total`, `limit`, `offset`; items use `cron_schedule`, `timezone`, `target_type`, `target_id`, `state` |
 | `schedules_create` | `schedule` with `id`, `name`, `cron`, target and state; verify using `schedules_list` |
@@ -39,7 +39,7 @@ These are hosted MCP contracts, not CLI JSON contracts. Inspect actual responses
 
 Do not invent saved pipeline configuration, refresh mode, progress, ETA, row totals, or success counts. `pipelines_get` exposes metadata, not saved ingestion/load settings. Describe the source, destination, state, and selected objects, and say when full configuration is unavailable. Do not call `pipelines_init` to pretend its new-pipeline defaults are an existing pipeline's saved settings.
 
-For terminal metrics, use only returned `object_details` and `job.response` values. A missing or null row count is unavailable, not zero. A recorded duration of zero is valid; do not replace it with a guessed elapsed time.
+Use `job.job_response` for job totals and `job.object_details` for per-object metrics. Preserve recorded zeros for counts and duration. Report missing or null counts as unavailable, even if the object list is empty.
 
 A schedule trigger acknowledgement is not a job record. Schedule IDs and execution IDs are distinct from job IDs; never substitute them in job tools. Compare schedule history with a pre-trigger baseline and monitor the resolved execution by its actual ID. Use job polling only when a response explicitly supplies an associated job ID. If correlation is unavailable or ambiguous, report the monitoring limitation without guessing or retriggering.
 

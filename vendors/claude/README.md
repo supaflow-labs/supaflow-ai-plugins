@@ -1,9 +1,5 @@
 # Claude packaging
 
-Package `plugins/supaflow` as the Claude plugin. It contains:
+Use [supaflow-claude-plugin](https://github.com/supaflow-labs/supaflow-claude-plugin) for both Claude editions. The hosted package bundles `supaflow-workflow`, a safety reference and the hosted OAuth connection. The separate Supaflow Code package provides local CLI workflows, connector development and agent management.
 
-- `.claude-plugin/plugin.json` for Claude marketplace metadata.
-- `.mcp.json` pointing to the hosted Streamable HTTP MCP endpoint.
-- A provider-neutral skill under `skills/using-supaflow`.
-
-The legacy `supaflow-claude-plugin` repository continues to package the local CLI and stdio MCP experience. This repository's Claude package is the hosted, OAuth-backed experience and deliberately excludes local agent commands.
+Maintain the detailed hosted skills here in `plugins/supaflow/skills/`. [Regenerate the MCP catalog](../../README.md#check-the-mcp-skill-catalogs) after changes. Clients with Skills over MCP can load those guides directly. The shared Codex tree is not a Claude submission package.

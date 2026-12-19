@@ -9,7 +9,6 @@ from pathlib import Path
 from zipfile import ZipFile
 
 from build_openai_submission import ROOT, build, source_files, validate_bundle
-from sync_hosted_skills import sync
 
 
 class SubmissionBundleTests(unittest.TestCase):
@@ -56,27 +55,6 @@ class SubmissionBundleTests(unittest.TestCase):
             self.assertEqual(actual.keys(), expected.keys())
             for path, data in expected.items():
                 self.assertEqual(actual[path], data, path)
-
-    def test_cross_checkout_drift_is_detected_without_writing(self):
-        with tempfile.TemporaryDirectory() as directory:
-            claude = Path(directory)
-            hosted = claude / "plugins/supaflow"
-            (hosted / ".claude-plugin").mkdir(parents=True)
-            (hosted / ".claude-plugin/plugin.json").write_text("{}")
-            sync(claude, write=True)
-            sync(claude)
-            task = hosted / "skills/create-pipeline/SKILL.md"
-            task.write_bytes(task.read_bytes() + b"unexpected change")
-            with self.assertRaisesRegex(ValueError, "Shared skill drift.*create-pipeline"):
-                sync(claude)
-            self.assertTrue(task.read_bytes().endswith(b"unexpected change"))
-            task.unlink()
-            with self.assertRaisesRegex(ValueError, "Shared skill drift"):
-                sync(claude)
-            sync(claude, write=True)
-            (hosted / "skills/extra.md").write_text("unexpected")
-            with self.assertRaisesRegex(ValueError, "Unexpected Claude files"):
-                sync(claude)
 
     def test_shared_task_routes_and_authorization(self):
         for name in ("check-job", "create-datasource", "create-pipeline", "create-schedule",

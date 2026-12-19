@@ -1,0 +1,153 @@
+"""Hosted and local MCP catalogs must be usable outside plugin directories."""
+
+import json
+import re
+import tempfile
+import unittest
+from pathlib import Path
+
+import yaml
+
+import build_mcp_skills as build
+from build_openai_submission import HOSTED_SKILLS, LOCAL_SKILLS, ROOT, TASK_SKILLS
+from validate import CODE_SKILLS
+
+
+class McpSkillsTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.hosted = build.catalog("hosted")
+        cls.local = build.catalog("local")
+
+    def test_approved_inventory_and_standalone_references(self):
+        self.assertNotIn("supaflow-workflow/SKILL.md", self.hosted, "Reserved for Claude's bundled fallback")
+        for files, expected in [(self.hosted, HOSTED_SKILLS), (self.local, CODE_SKILLS)]:
+            names = {key.split("/")[0] for key in files}
+            self.assertEqual(names, expected)
+            for name in names:
+                text = files[f"{name}/SKILL.md"]
+                header = yaml.safe_load(text.split("---\n", 2)[1])
+                self.assertEqual(header["name"], name)
+                self.assertTrue(header["description"].strip())
+                self.assertLessEqual(set(header), {"name", "description", "argument-hint"})
+            for key, body in files.items():
+                with self.subTest(key=key):
+                    self.assertRegex(key, r"^[a-z0-9-]+/[a-zA-Z0-9-]+\.md$")
+                    self.assertNotIn("../", body)
+                    for link in re.findall(r"\]\(([^)]+)\)", body):
+                        if link.startswith("https://"):
+                            continue
+                        ref, _, anchor = link.partition("#")
+                        target = key.split("/")[0] + "/" + ref if ref else key
+                        self.assertIn(target, files.keys(), key)
+                        if anchor:
+                            headings = re.findall(r"^#+ (.+)$", files[target], re.M)
+                            self.assertIn(anchor, [h.lower().replace(" ", "-") for h in headings], key)
+
+    def test_hosted_tasks_retain_scope_and_approval_rules_without_local_routing(self):
+        source = ROOT / "plugins/supaflow/skills/using-supaflow"
+        for name in HOSTED_SKILLS:
+            entry = "SKILL.md" if name == "using-supaflow" else "entry.md"
+            self.assertIn("workspaces_list", self.hosted[f"{name}/{entry}"])
+            for ref in ("safety.md", "response-contracts.md"):
+                expected = (source / ref).read_text().replace("[Setup](../setup/SKILL.md)", "Setup (`setup`)")
+                self.assertEqual(self.hosted[f"{name}/{ref}"], expected)
+        for name in TASK_SKILLS - {"setup"}:
+            self.assertRegex(self.hosted[f"{name}/SKILL.md"], r"\(supaflow-\w+\.md\)")
+        self.assertIn("Keep setup read-only", self.hosted["setup/SKILL.md"])
+        self.assertIn("dbt_git_discard", self.hosted["using-supaflow/SKILL.md"])
+        for body in self.hosted.values():
+            self.assertNotRegex(body, r"agent_start|bundled agent skill|bundled local skill")
+            for local in LOCAL_SKILLS:
+                self.assertNotIn(local, body)
+
+    def test_local_guidance_works_without_codex_plugin_scripts(self):
+        self.assertIn("separate user reply", self.local["manage-supaflow-agent/SKILL.md"])
+        self.assertIn("approve: false", self.local["manage-supaflow-agent/local-mcp.md"])
+        for body in self.local.values():
+            self.assertNotRegex(body, r"Codex|plugin-root|check-setup.mjs")
+        for name in CODE_SKILLS - LOCAL_SKILLS:
+            self.assertIn("workspace_status", self.local[f"{name}/setup.md"])
+
+    def test_schema_pagination_uses_only_the_schema_response(self):
+        for path in ("supaflow-pipelines/SKILL.md", "edit-pipeline/supaflow-pipelines.md"):
+            with self.subTest(path=path):
+                guide = self.hosted[path]
+                self.assertIn("Advance offset by limit while `has_more` is true", guide)
+                self.assertIn("Do not fetch unrelated catalogs or jobs", guide)
+
+    def test_schema_summaries_do_not_promise_a_field_selection(self):
+        contracts = self.hosted["edit-pipeline/response-contracts.md"]
+        schema = next(line for line in contracts.splitlines() if line.startswith("| `pipelines_schema_list`"))
+        self.assertIn("`with_fields: true`", schema)
+        local = self.local["supaflow-code-pipelines/SKILL.md"]
+        self.assertIn("0.13.0 returns `fields: null` for both compact reads and empty lists", local)
+        for guide, option in [(schema, "with_fields"), (local, "--with-fields")]:
+            with self.subTest(option=option):
+                self.assertRegex(guide, rf"(?i)without `{option}[^.\n]*omits `fields`")
+                for value in ("`null`", "`[]`"):
+                    self.assertIn(value, guide)
+        pipelines = self.hosted["edit-pipeline/supaflow-pipelines.md"]
+        self.assertRegex(pipelines, r"(?i)compact view cannot show .*exclusions")
+        edit = pipelines.split("## Edit and delete")[1]
+        # A client may load only the entry skill and skip the linked guide.
+        entry = self.hosted["edit-pipeline/SKILL.md"]
+        for guide in (entry, edit.split("`pipelines_schema_select`")[0], local):
+            self.assertIn("`with_fields: true`", guide)
+            self.assertIn("`all: true`", guide)
+        for guide in (entry, edit):
+            self.assertIn("`fields: null`", guide)
+            self.assertIn("`fields: []`", guide)
+        self.assertRegex(entry, r"(?is)omits the `fields` key.*retry.*stop.*save")
+
+    def test_terminal_counts_are_available_without_reading_logs(self):
+        contracts = self.hosted["check-job/response-contracts.md"]
+        detail = next(line for line in contracts.splitlines() if line.startswith("| `jobs_get`"))
+        jobs = self.hosted["supaflow-jobs/SKILL.md"]
+        monitor = jobs.split("## Monitor an existing job")[1].split("## Diagnose failure")[0]
+        for field in ("total_rows_source", "total_rows_destination"):
+            for guide in (detail, monitor):
+                self.assertIn(f"job.job_response.{field}", guide)
+        self.assertIn("job.job_response", contracts.split("## Missing fields")[1])
+        self.assertRegex(monitor, r"(?i)\bzero\b")
+        self.assertRegex(monitor, r"(?i)\bunavailable\b")
+        check = self.hosted["check-job/SKILL.md"]
+        self.assertIn("job.job_response", check)
+        self.assertRegex(check, r"(?is)missing.*unavailable")
+        for line in monitor.split(". "):
+            if "jobs_logs" in line:
+                self.assertRegex(line, r"(?i)only for .*diagnos")
+        for task in ("check-job", "sync-pipeline"):
+            entry = self.hosted[f"{task}/SKILL.md"]
+            self.assertIn("supaflow-jobs.md", entry)
+            self.assertIn(monitor.strip(), self.hosted[f"{task}/supaflow-jobs.md"])
+            self.assertNotIn("jobs_logs", entry)
+        self.assertNotIn("jobs_logs", self.hosted["sync-pipeline/supaflow-pipelines.md"])
+        for guide in (jobs.split("## Diagnose failure")[1], self.hosted["explain-job-failure/SKILL.md"]):
+            self.assertIn("jobs_logs", guide)
+
+    def test_both_catalog_checks_reject_drift_without_overwriting_servers(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "catalog.json"
+            for surface, expected in [("hosted", self.hosted), ("local", self.local)]:
+                with self.subTest(surface=surface):
+                    build.export(surface, path, write=True)
+                    actual = json.loads(path.read_text())
+                    self.assertEqual(actual, expected)
+                    build.export(surface, path)
+                    actual[next(iter(actual))] += "unexpected change"
+                    stale = json.dumps(actual, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+                    path.write_text(stale)
+                    with self.assertRaisesRegex(ValueError, f"Stale {surface}"):
+                        build.export(surface, path)
+                    self.assertEqual(path.read_text(), stale)
+
+    def test_sources_cannot_link_outside_the_skill_directory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            folder = root / "plugins/supaflow/skills"
+            folder.mkdir(parents=True)
+            (root / "SKILL.md").write_text("unlisted")
+            (folder / "using-supaflow").symlink_to(root)
+            with self.assertRaisesRegex(ValueError, "regular skill file"):
+                build.read(folder, "using-supaflow", "SKILL.md")
