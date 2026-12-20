@@ -10,6 +10,7 @@ import yaml
 
 import build_mcp_skills as build
 from build_openai_submission import HOSTED_SKILLS, LOCAL_SKILLS, ROOT, TASK_SKILLS
+from inspector_skill_manifest import workflow_tools
 from validate import CODE_SKILLS
 
 
@@ -36,14 +37,8 @@ class McpSkillsTests(unittest.TestCase):
             ("local", self.local, local, hosted_only),
         ]:
             with self.subTest(surface=surface):
-                # Count exact tool names and calls in workflow bodies. Safety
-                # lists, response tables and generated copies cannot fill gaps.
-                workflows = [body.split("---\n", 2)[2] for path, body in files.items()
-                             if path.endswith("/SKILL.md")]
-                if surface == "local":
-                    workflows.extend([files["using-supaflow-code/setup.md"],
-                                      files["manage-supaflow-agent/local-mcp.md"]])
-                used = set(re.findall(r"`([a-z][a-z0-9_]*)(?=`|\()", "\n".join(workflows)))
+                local_guides = ("using-supaflow-code/setup.md", "manage-supaflow-agent/local-mcp.md")
+                used = workflow_tools(files, local_guides if surface == "local" else ())
                 self.assertFalse(expected - used, f"Missing {surface} guidance: {sorted(expected - used)}")
                 self.assertFalse(excluded & used, f"Wrong server for {surface}: {sorted(excluded & used)}")
 

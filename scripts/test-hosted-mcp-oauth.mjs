@@ -1476,8 +1476,12 @@ async function main() {
     if (identityOnly) {
       await checkHostedIdentity(client, toolList.tools);
       console.log('PASS auth_status and workspaces_list verified (read-only)');
-      return;
     }
+    if (testClient === 'inspector') {
+      const result = await client.verifySkills(contract.tools);
+      console.log(`PASS hosted skills/list and skills/get verified skills=${result.skills} resources=${result.resources} tools_covered=${result.tools_covered}`);
+    }
+    if (identityOnly) return;
     if (oauthOnly) {
       console.log('PASS oauth_only_no_resource_mutations');
       return;
