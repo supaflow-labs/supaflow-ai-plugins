@@ -6,7 +6,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
-import { createInspectorClient } from './hosted-mcp-inspector-client.mjs';
+import { checkInspectorSkills, createInspectorClient, expectedInspectorSkills } from './hosted-mcp-inspector-client.mjs';
 import { checkCatalog, checkHostedIdentity, checkToolScopes, createMcpClient, McpRetryableError, runLiveParity } from './test-hosted-mcp-oauth.mjs';
 
 const result = { content: [{ type: 'text', text: 'private response' }], structuredContent: { private: 'private response' } };
@@ -229,15 +229,107 @@ test('direct identity checks suppress tool error text and malformed JSON fragmen
   assert.equal(fetch.mock.callCount(), 2);
 });
 
-test('shared entrypoint selects Inspector and emits incomplete coverage for a read-only run', async () => {
+// Inspector emits a bare verification report for skills/get --verify, including
+// the sizes and digests it actually read, separately from the advertised ones.
+function verifiedSkill(skill) {
+  return {
+    uri: skill.uri, name: skill.frontmatter.name, ok: true, outcome: 'verified',
+    files: skill.resources.map(({ uri, size, digest }) => ({
+      uri, status: 'verified', actualDigest: digest, expectedDigest: digest,
+      actualSize: size, expectedSize: size,
+    })),
+  };
+}
+
+test('discovery rejects missing, duplicate, local-only or stale skills before following any URI', async () => {
+  const manifest = await expectedInspectorSkills();
+  for (const change of [
+    list => { list.nextCursor = 'more'; },
+    list => { list.skills.pop(); },
+    list => { list.skills[1] = list.skills[0]; },
+    list => { list.skills[0].uri = 'skill://manage-supaflow-agent/SKILL.md'; },
+    list => { list.skills[0].frontmatter.description = 'private stale text'; },
+    list => { list.skills[0].resources = 'dynamic'; },
+    list => { list.skills[0].resources.pop(); },
+    list => { list.skills[0].resources[1] = list.skills[0].resources[0]; },
+    list => { list.skills[0].resources[0].uri = 'file:///private'; },
+    list => { list.skills[0].resources[0].size++; },
+    list => { list.skills[0].resources[0].digest = 'sha256:' + '0'.repeat(64); },
+  ]) {
+    const list = { skills: structuredClone(manifest.skills) };
+    change(list);
+    const methods = [];
+    await assert.rejects(checkInspectorSkills(method => {
+      methods.push(method);
+      return list;
+    }, contract.tools, manifest), e => /Stale|Unexpected|Incomplete/.test(e.message) && !e.message.includes('private'));
+    assert.deepEqual(methods, ['skills/list']);
+  }
+  await assert.rejects(checkInspectorSkills(assert.fail, [...contract.tools, 'new_tool'], manifest),
+    /Missing hosted tool guidance/);
+});
+
+test('verification catches partial reads and self-consistent but outdated content behind a current listing', async () => {
+  const manifest = await expectedInspectorSkills();
+  for (const change of [
+    report => { report.ok = false; },
+    report => { report.outcome = 'incomplete'; },
+    report => { report.name = 'private'; },
+    report => { report.uri = 'skill://private/SKILL.md'; },
+    report => { report.files.pop(); },
+    report => { report.files[1] = report.files[0]; },
+    report => { report.files[0].status = 'unverifiable'; },
+    report => { report.files[0].actualSize++; },
+    report => { report.files[0].expectedSize--; },
+    report => { report.files[0].actualDigest = 'private'; },
+    report => { report.files[0].actualDigest = report.files[0].expectedDigest = 'sha256:' + '1'.repeat(64); },
+  ]) {
+    await assert.rejects(checkInspectorSkills((method, params) => {
+      if (method === 'skills/list') return { skills: manifest.skills };
+      const report = verifiedSkill(manifest.skills.find(skill => skill.uri === params.uri));
+      change(report);
+      return report;
+    }, contract.tools, manifest), e => /verify|verification|Unexpected/.test(e.message) && !e.message.includes('private'));
+  }
+});
+
+test('Inspector verification errors cannot leak raw payloads or count toward coverage', async () => {
+  for (const code of [7, 8, 9]) {
+    const client = createInspectorClient('https://app.test/mcp', { ...options,
+      execute: async () => { throw { code, stdout: JSON.stringify({ ok: true, detail: 'private' }) }; },
+    });
+    await assert.rejects(client.rpc('skills/get', { uri: 'skill://setup/SKILL.md' }),
+      e => /exited unsuccessfully/.test(e.message) && !e.message.includes('private'));
+    assert.equal(client.invoked.size, 0);
+  }
+});
+
+test('shared entrypoint verifies the hosted skills before any lifecycle without claiming tool execution', async () => {
   const dir=await mkdtemp(join(tmpdir(),'inspector-entry-test-'));
   try {
     const tools = fixtureTools();
     const binary=join(dir,'inspector');
+    const { skills } = await expectedInspectorSkills();
+    const list = { skills: skills.reverse() };
+    const reports = Object.fromEntries(skills.map(skill => [skill.uri, verifiedSkill(skill)]));
+    await writeFile(join(dir, 'skills.json'), JSON.stringify({ list, reports }));
     const fixture = join(dir, 'destructive.json');
     await writeFile(fixture, JSON.stringify(destructive));
     await writeFile(binary, `#!/usr/bin/env node
       if (!process.argv.includes('--stored-auth-only')) process.exit(2);
+      const { list, reports } = require('./skills.json');
+      if (process.argv.includes('skills/list')) {
+        console.log(JSON.stringify({result: list}));
+        process.exitCode = 0;
+        return;
+      }
+      if (process.argv.includes('skills/get')) {
+        if (!process.argv.includes('--verify') || !process.argv.includes('--require-digests')) process.exit(2);
+        const report = reports[process.argv[process.argv.indexOf('--uri') + 1]];
+        if (!report) process.exit(2);
+        console.log(JSON.stringify(report));
+        return;
+      }
       const replies = ${JSON.stringify({ auth_status: reply(account), workspaces_list: reply({ workspaces: account.workspaces }) })};
       const value = process.argv.includes('tools/list') ? ${JSON.stringify({tools})}
         : replies[process.argv[process.argv.indexOf('--tool-name') + 1]];
@@ -253,6 +345,8 @@ test('shared entrypoint selects Inspector and emits incomplete coverage for a re
     assert.ok(stdout.includes(`PASS tools/list count=${tools.length}`));
     const saved=JSON.parse(await readFile(report,'utf8'));
     assert.equal(saved.status,'incomplete');
+    assert.deepEqual(saved.skill_check, {status:'passed', skills:15, resources:73, tools_covered:78});
+    assert.deepEqual(saved.calls, []);
     assert.equal(saved.missing_tools.length,tools.length);
     delete env.SUPAFLOW_OAUTH_ONLY;
     env.SUPAFLOW_IDENTITY_ONLY = 'true';
@@ -262,8 +356,22 @@ test('shared entrypoint selects Inspector and emits incomplete coverage for a re
     const raw = await readFile(report, 'utf8');
     const identityReport = JSON.parse(raw);
     assert.equal(identityReport.status, 'incomplete');
+    assert.deepEqual(identityReport.skill_check, saved.skill_check);
     assert.deepEqual(identityReport.calls.map(call => call.tool), ['auth_status', 'workspaces_list']);
     assert.doesNotMatch(verified.stdout + verified.stderr + raw, /private/);
+    assert.doesNotMatch(raw, /skill:\/\/|sha256:|frontmatter/);
+
+    // Even with a writable lifecycle selected, stop at the first stale guide.
+    delete env.SUPAFLOW_IDENTITY_ONLY;
+    reports[skills[0].uri].files[0].actualDigest = 'private response';
+    await writeFile(join(dir, 'skills.json'), JSON.stringify({ list, reports }));
+    await assert.rejects(promisify(execFile)(process.execPath,
+      [fileURLToPath(new URL('./test-hosted-mcp-oauth.mjs',import.meta.url))], {env}),
+      e => /resource verification failed/.test(e.stderr) && !e.stderr.includes('private'));
+    const failed = JSON.parse(await readFile(report, 'utf8'));
+    assert.deepEqual(failed.skill_check, {status:'failed'});
+    assert.equal(failed.status, 'incomplete');
+    assert.deepEqual(failed.calls, []);
   } finally {await rm(dir,{recursive:true,force:true});}
 });
 

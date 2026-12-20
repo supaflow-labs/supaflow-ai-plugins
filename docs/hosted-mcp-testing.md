@@ -7,6 +7,10 @@ including catalog reset recovery, job polling, cancellation, and cleanup.
 
 For the direct runner against localhost, use the [DEV client and callback](dev-hosted-mcp/README.md).
 
+For Inspector runs and the offline tests, activate a Python virtual environment
+with PyYAML installed. The Node runner uses `python3` from your `PATH` to build
+the expected skill manifest.
+
 ## Local regression checks
 
 These tests need no credentials, running app, database, or destination compute:
@@ -83,10 +87,22 @@ SUPAFLOW_MCP_TEST_CLIENT=inspector SUPAFLOW_OAUTH_ONLY=true \
   node scripts/test-hosted-mcp-oauth.mjs
 ```
 
-This checks the catalog and each tool's advertised OAuth scopes. Inspector
+This checks the tool catalog, advertised OAuth scopes and hosted skills. Inspector
 retains the scopes in `_meta.securitySchemes`. The direct runner also requires
-the top-level copy in the wire response.
-Its coverage report correctly remains incomplete.
+the top-level copy in the wire response and skips skill verification.
+
+### Skill discovery and freshness
+
+Every Inspector run checks skills before any fixture changes. Run from the
+revision of the [shared Markdown](plugin-skills.md) intended for the target server.
+The runner builds the hosted catalog in memory and checks that its workflows
+mention every advertised tool.
+
+The runner compares `skills/list` with the expected skill names, frontmatter
+and resource inventory. For each expected URI, `skills/get --verify --require-digests`
+reads the declared files through `resources/read`. The runner compares their
+actual byte sizes and SHA-256 digests with the local manifest. This catches a
+stale deployment even when its files match its own advertised digests.
 
 ### Read-only identity verification
 
@@ -102,8 +118,8 @@ SUPAFLOW_MCP_TEST_CLIENT=inspector SUPAFLOW_IDENTITY_ONLY=true \
 The runner checks OAuth scopes and compares dbt command fields with the hosted
 tool contract. It checks destructive annotations against the shared CLI fixture.
 If the CLI checkout is elsewhere, point `SUPAFLOW_DESTRUCTIVE_TOOLS_CONTRACT`
-at that file. It calls only `auth_status` and `workspaces_list`,
-in that order, and stops before any fixture workflow. The two tools must be
+at that file. It calls `auth_status` and `workspaces_list` in that order, then
+verifies skills and stops before any fixture workflow. The two tools must be
 read-only. The test compares structured and text replies, validates organization
 identity, and checks that both tools return the same accessible workspaces.
 A personal account has null organization fields. An organization may have an ID
@@ -217,12 +233,16 @@ They contain no raw tool payloads, credentials, resource IDs, or source data.
 Reports are ignored by Git. Keep Inspector storage outside the repository even
 though reports are ignored.
 
+When attempted, `skill_check` records `status` as `passed` or `failed`. A pass
+includes counts for `skills`, `resources` and `tools_covered`. The last count
+measures workflow guidance. A read-only check can pass skill verification
+while the overall tool lifecycle remains `incomplete`.
+
 A tool error or failed CLI process does not count toward successful coverage.
 The report is `passed` only when every contract tool succeeded and the full
-lifecycle completed. Read-only modes produce an incomplete report. A recovered
-earlier failure stays visible in call history. Schema portability errors fail
-the catalog check; warnings remain visible in the report without changing the
-JSON contract merely to silence a diagnostic.
+lifecycle completed. Recovered failures stay visible in call history.
+Schema portability errors fail the catalog check. Warnings remain visible in
+the report without changing the JSON contract merely to silence a diagnostic.
 
 For release/submission evidence, retain the sanitized report and note the tested
 app revision separately. Do not claim a new integrated runner was live-validated
