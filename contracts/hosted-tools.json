@@ -1,9 +1,15 @@
 {
   "version": "2.1.0",
   "access": "control_plane",
+  "memberTools": ["workspaces_list", "metrics_search", "metrics_describe", "metric_query", "query_results", "jobs_cancel"],
   "tools": [
     "auth_status",
     "workspaces_list",
+    "metrics_search",
+    "metrics_describe",
+    "metric_query",
+    "query_execute",
+    "query_results",
     "connectors_list",
     "datasources_list",
     "datasources_get",

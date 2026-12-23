@@ -7,7 +7,7 @@ import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { checkInspectorSkills, createInspectorClient, expectedInspectorSkills } from './hosted-mcp-inspector-client.mjs';
-import { checkCatalog, checkHostedIdentity, checkToolScopes, createMcpClient, McpRetryableError, runLiveParity } from './test-hosted-mcp-oauth.mjs';
+import { checkCatalog, checkMemberAccess, checkHostedIdentity, checkToolScopes, createMcpClient, McpRetryableError, runLiveParity } from './test-hosted-mcp-oauth.mjs';
 
 const result = { content: [{ type: 'text', text: 'private response' }], structuredContent: { private: 'private response' } };
 const options = { clientId: 'public-test-client', binary: '/test/inspector' };
@@ -345,7 +345,7 @@ test('shared entrypoint verifies the hosted skills before any lifecycle without 
     assert.ok(stdout.includes(`PASS tools/list count=${tools.length}`));
     const saved=JSON.parse(await readFile(report,'utf8'));
     assert.equal(saved.status,'incomplete');
-    assert.deepEqual(saved.skill_check, {status:'passed', skills:15, resources:73, tools_covered:78});
+    assert.deepEqual(saved.skill_check, {status:'passed', skills:15, resources:73, tools_covered:83});
     assert.deepEqual(saved.calls, []);
     assert.equal(saved.missing_tools.length,tools.length);
     delete env.SUPAFLOW_OAUTH_ONLY;
@@ -605,4 +605,37 @@ test('replays all eleven SQL Server fixture operations through the Inspector ada
   assert(events.some(([phase, command, id]) =>
     phase === 'slot timeout before execution' && command === 'build' && id === 'build-slot-timeout'
   ));
+});
+
+test('member catalog excludes all admin tools even with write scope', () => {
+  const tools = contract.memberTools.map(name => {
+    const write = ['jobs_cancel','metric_query'].includes(name);
+    return { name, annotations: {readOnlyHint: !write, destructiveHint: name === 'jobs_cancel'},
+      _meta: {securitySchemes: [{ type:'oauth2', scopes:['user:org:read',write ? 'supaflow:write' : 'supaflow:read'] }] } };
+  });
+  const verify = list => checkCatalog(list, contract, 'inspector', undefined, true);
+  verify(tools);
+  assert.throws(() => verify([...tools, {name:'query_execute'}]), /tools.list/);
+  assert.throws(() => verify(tools.slice(1)), /tools.list/);
+  assert.throws(() => checkCatalog(tools, contract, 'inspector'), /tools.list/);
+});
+
+test('member probes require a tool denial, not a missing resource or transient failure', async () => {
+  const calls = [];
+  const client = {
+    async callTool(name, args) {
+      calls.push(name);
+      if (name === 'workspaces_list') return reply({ workspaces: [workspace] });
+      assert.equal(args.workspace_id, workspace.id);
+      throw new Error('tools/call returned JSON-RPC error -32602');
+    },
+  };
+  await checkMemberAccess(client);
+  assert.deepEqual(calls, ['workspaces_list', 'jobs_get', 'query_execute']);
+  for (const result of [reply({}), { isError: true, ...reply({ error: { code: 'NOT_FOUND' } }) },
+    { isError: true, ...reply({ error: { code: 'ACCESS_DENIED' } }) }]) {
+    await assert.rejects(checkMemberAccess({
+      callTool: name => name === 'workspaces_list' ? reply({ workspaces: [workspace] }) : result,
+    }), /denial/);
+  }
 });
