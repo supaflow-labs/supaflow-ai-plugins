@@ -29,6 +29,14 @@ const TERMINAL_JOB_STATES = new Set([
 const SUCCESS_JOB_STATES = new Set(['completed', 'completed_with_warning']);
 const RETRYABLE_HTTP_STATUSES = new Set([408, 425, 429, 500, 502, 503, 504, 520]);
 
+export class McpRpcError extends Error {
+  constructor(method, code) {
+    const numeric = Number.isSafeInteger(code) ? code : undefined;
+    super(method + ' returned JSON-RPC error ' + (numeric ?? 'unknown'));
+    this.rpcCode = numeric;
+  }
+}
+
 export class McpTransportError extends Error {
   constructor(message, options) {
     super(message, options);
@@ -378,7 +386,7 @@ export function createMcpClient(
       await response.text(),
       response.headers.get('content-type') || '',
     );
-    if (payload.error) throw new Error(`${method} returned JSON-RPC error ${payload.error.code}`);
+    if (payload.error) throw new McpRpcError(method, payload.error.code);
     return payload.result;
   }
 
@@ -420,7 +428,11 @@ export function checkToolScopes(tool, clientType) {
   }
 }
 
-export function checkCatalog(tools, contract, clientType, destructiveTools) {
+export function checkCatalog(tools, contract, clientType, destructiveTools, member = false) {
+  if (member) {
+    contract = { ...contract, tools: contract.memberTools };
+    destructiveTools = ['jobs_cancel'];
+  }
   if (!isDeepStrictEqual(tools?.map(tool => tool.name), contract.tools)) {
     throw new Error('tools/list does not match contracts/hosted-tools.json');
   }
@@ -484,6 +496,24 @@ function workspaceIndex(rows) {
     index.set(row.id, row);
   }
   return index;
+}
+
+export async function checkMemberAccess(client) {
+  const listed = await readIdentityResult(client, 'workspaces_list', ['workspaces']);
+  const [workspace_id] = workspaceIndex(listed.workspaces).keys();
+  if (!workspace_id) throw new Error('Member probe requires a workspace');
+  // Random identifiers cannot target a real job or submit work even if admission regresses.
+  for (const [name, args] of [
+    ['jobs_get', { workspace_id, id: crypto.randomUUID() }],
+    ['query_execute', { workspace_id, datasource: crypto.randomUUID(), sql: 'SELECT 1' }],
+  ]) {
+    try {
+      await client.callTool(name, args, { quiet: true, allowError: true });
+    } catch (error) {
+      if (error instanceof McpRpcError && [-32601, -32602].includes(error.rpcCode)) continue;
+    }
+    throw new Error('Expected direct member denial for ' + name);
+  }
 }
 
 export async function checkHostedIdentity(client, tools) {
@@ -1441,6 +1471,7 @@ async function main() {
   if (!['direct', 'inspector'].includes(testClient)) throw new Error('SUPAFLOW_MCP_TEST_CLIENT must be direct or inspector');
   const listJobsOnly = process.env.SUPAFLOW_LIST_JOBS_ONLY === 'true';
   const listInventoryOnly = process.env.SUPAFLOW_LIST_INVENTORY_ONLY === 'true';
+  const member = process.env.SUPAFLOW_METRICS_MEMBER === 'true';
   const oauthOnly = process.env.SUPAFLOW_OAUTH_ONLY === 'true';
   const identityOnly = process.env.SUPAFLOW_IDENTITY_ONLY === 'true';
   if (identityOnly && (oauthOnly || !process.env.SUPAFLOW_MCP_URL?.trim())) {
@@ -1465,14 +1496,19 @@ async function main() {
   const contractUrl = new URL('../contracts/hosted-tools.json', import.meta.url);
   const contract = JSON.parse(await readFile(fileURLToPath(contractUrl), 'utf8'));
   let lifecycleCompleted = false;
-  let expectedTools = contract.tools;
+  let expectedTools = member ? contract.memberTools : contract.tools;
   try {
     const toolList = await client.rpc('tools/list', {});
     const fixture = process.env.SUPAFLOW_DESTRUCTIVE_TOOLS_CONTRACT ||
       (identityOnly && new URL('../../supaflow-cli/tests/fixtures/hosted-destructive-tools.json', import.meta.url));
     checkCatalog(toolList.tools, contract, testClient,
-      fixture ? JSON.parse(await readFile(fixture, 'utf8')) : undefined);
+      fixture ? JSON.parse(await readFile(fixture, 'utf8')) : undefined, member);
     console.log(`PASS tools/list count=${toolList.tools.length}`);
+    if (member) {
+      await checkMemberAccess(client);
+      console.log('PASS member workspaces_list and direct admin tool denials');
+      return;
+    }
     if (identityOnly) {
       await checkHostedIdentity(client, toolList.tools);
       console.log('PASS auth_status and workspaces_list verified (read-only)');

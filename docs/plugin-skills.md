@@ -26,7 +26,7 @@ available over HTTPS or substitute for user confirmation.
 ### Hosted MCP
 
 `supaflow-app` serves **15 skills** at `https://app.supa-flow.io/mcp`. The
-[hosted tool contract](../contracts/hosted-tools.json) lists 78 tools. Pass the
+[hosted tool contract](../contracts/hosted-tools.json) lists 83 tools. Pass the
 resolved `workspace_id` on each workspace-scoped call.
 
 | Workflow | Edit these folders under `plugins/supaflow/skills/` |
@@ -45,7 +45,7 @@ lifecycle, Docker, filesystem or connector build requests to the hosted endpoint
 
 ### Local MCP
 
-`supaflow-cli` serves **7 skills** and 92 tools over stdio. It uses the CLI's
+`supaflow-cli` serves **7 skills** and 97 tools over stdio. It uses the CLI's
 login and selected workspace. Edit `using-supaflow-code` for routing and dbt,
 its `setup.md` for local access checks, and `supaflow-code-datasources`,
 `supaflow-code-pipelines`, `supaflow-code-jobs` or `supaflow-code-schedules`

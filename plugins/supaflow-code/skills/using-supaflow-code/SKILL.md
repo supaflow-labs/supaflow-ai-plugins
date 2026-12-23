@@ -75,3 +75,13 @@ Follow the [connector workflow](../build-supaflow-connector/SKILL.md) first. Req
 - Parse actual responses. Missing metrics are unavailable, not zero. Read command help/schema for unsupported flags rather than inventing them.
 
 For a requested build and deployment, first follow the [Python connector skill](../build-supaflow-connector/SKILL.md), then pass its verified artifact directory to the [private agent deployment skill](../manage-supaflow-agent/SKILL.md). It checks the intended host, Docker container and minimum platform version before running `supaflow connectors dev deploy`.
+
+## Answer a business question
+
+Use `metrics_search` with short terms and browse all pages without keywords before concluding no match. Report incomplete discovery. Use `metrics_describe` with the stable model name. Check population, dates, joins and filters. Show competing definitions and ask before spending credits. Explain missing measures or data. An eligible count is not a customer total. A cumulative snapshot cannot establish monthly collections.
+
+For a match, pin the described revision in `metric_query` and resolve dates to explicit UTC ranges. Keep filters and publication on follow-ups and explain grouping changes. On `STALE_REVISION`, describe again and confirm before another run. Stop on denial, duplicate keys or incompatible joins. Never retry a metric as SQL.
+
+Only offer separate `query_execute` exploration when available to an authorized workspace owner with project edit access. Wait for explicit agreement. Confirm source and grain against the catalog without refreshing it. Submit one managed Lake SELECT and label the result Exploratory with source and assumptions. Refer warehouse questions to the warehouse's own tools.
+
+Poll `query_results` by job ID. Never resubmit to poll or recover expiry. Cancel an active job with `jobs_cancel` only after confirmation. Report publication, grouping, filters, nulls, additional stored rows and worker truncation. Request an ungrouped metric for totals. Never sum percentages.

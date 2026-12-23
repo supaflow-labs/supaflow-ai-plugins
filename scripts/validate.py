@@ -19,6 +19,11 @@ EXPECTED_OPENAI_APP_ID = "asdk_app_6abadf90c69881919b46c92f36bcfc99"
 EXPECTED_TOOLS = [
     "auth_status",
     "workspaces_list",
+    "metrics_search",
+    "metrics_describe",
+    "metric_query",
+    "query_execute",
+    "query_results",
     "connectors_list",
     "datasources_list",
     "datasources_get",
@@ -265,6 +270,8 @@ def main() -> None:
     if openai.get("logo") != "../../plugins/supaflow/assets/logo.png":
         raise ValueError("OpenAI logo source must reference the packaged Supaflow logo")
 
+    if contract.get("memberTools") != ["workspaces_list", "metrics_search", "metrics_describe", "metric_query", "query_results", "jobs_cancel"]:
+        raise ValueError("Unexpected member tool set")
     tools = contract.get("tools")
     if tools != EXPECTED_TOOLS or contract.get("access") != "control_plane":
         raise ValueError("Hosted tool contract is not the reviewed control-plane allowlist")
