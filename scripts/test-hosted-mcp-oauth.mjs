@@ -29,6 +29,14 @@ const TERMINAL_JOB_STATES = new Set([
 const SUCCESS_JOB_STATES = new Set(['completed', 'completed_with_warning']);
 const RETRYABLE_HTTP_STATUSES = new Set([408, 425, 429, 500, 502, 503, 504, 520]);
 
+export class McpRpcError extends Error {
+  constructor(method, code) {
+    const numeric = Number.isSafeInteger(code) ? code : undefined;
+    super(method + ' returned JSON-RPC error ' + (numeric ?? 'unknown'));
+    this.rpcCode = numeric;
+  }
+}
+
 export class McpTransportError extends Error {
   constructor(message, options) {
     super(message, options);
@@ -378,7 +386,7 @@ export function createMcpClient(
       await response.text(),
       response.headers.get('content-type') || '',
     );
-    if (payload.error) throw new Error(`${method} returned JSON-RPC error ${payload.error.code}`);
+    if (payload.error) throw new McpRpcError(method, payload.error.code);
     return payload.result;
   }
 
@@ -502,7 +510,7 @@ export async function checkMemberAccess(client) {
     try {
       await client.callTool(name, args, { quiet: true, allowError: true });
     } catch (error) {
-      if (/^tools\/call returned JSON-RPC error -3260[12]$/.test(error.message)) continue;
+      if (error instanceof McpRpcError && [-32601, -32602].includes(error.rpcCode)) continue;
     }
     throw new Error('Expected direct member denial for ' + name);
   }

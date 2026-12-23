@@ -3,7 +3,7 @@ import { isDeepStrictEqual, promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { McpRetryableError } from './test-hosted-mcp-oauth.mjs';
+import { McpRetryableError, McpRpcError } from './test-hosted-mcp-oauth.mjs';
 
 const executeFile = promisify(execFile);
 
@@ -118,6 +118,7 @@ export function createInspectorClient(mcpUrl, {
     if (envelope.error?.code === 'auth_required') {
       throw new Error(`Inspector ${method} requires a stored OAuth login for the selected endpoint and client`);
     }
+    if (Number.isSafeInteger(envelope.error?.code)) throw new McpRpcError(method, envelope.error.code);
     if (envelope.error) throw new Error(`Inspector ${method} returned an error; check Inspector authentication and connectivity`);
     if (method === 'tools/list') {
       // Retain only schema locations/rules, never arbitrary payloads or messages.

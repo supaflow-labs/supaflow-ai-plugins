@@ -1,3 +1,4 @@
+import { McpRpcError } from './test-hosted-mcp-oauth.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -627,7 +628,7 @@ test('member probes require a tool denial, not a missing resource or transient f
       calls.push(name);
       if (name === 'workspaces_list') return reply({ workspaces: [workspace] });
       assert.equal(args.workspace_id, workspace.id);
-      throw new Error('tools/call returned JSON-RPC error -32602');
+      throw new McpRpcError('tools/call', -32602);
     },
   };
   await checkMemberAccess(client);
@@ -638,4 +639,17 @@ test('member probes require a tool denial, not a missing resource or transient f
       callTool: name => name === 'workspaces_list' ? reply({ workspaces: [workspace] }) : result,
     }), /denial/);
   }
+});
+
+test('Inspector preserves numeric RPC denials and rejects other errors without leaking messages', async () => {
+  const probe = code => createInspectorClient('https://app.test/mcp', { ...options,
+    execute: async (_, args) => {
+      if (args.includes('workspaces_list')) return {stdout:JSON.stringify({result:reply({workspaces:[workspace]})})};
+      throw {code:1,stderr:JSON.stringify({error:{code,message:'private failure'}})};
+    },
+  });
+  for (const code of [-32601,-32602]) await checkMemberAccess(probe(code));
+  for (const code of [-32603,'auth_required','-32601']) await assert.rejects(checkMemberAccess(probe(code)), /denial/);
+  await assert.rejects(probe(-32601).callTool('jobs_get', {}, {quiet:true}),
+    error => error.rpcCode === -32601 && !error.message.includes('private'));
 });
