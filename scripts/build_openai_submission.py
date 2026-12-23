@@ -101,7 +101,7 @@ def validate_bundle(files: dict[str, bytes]) -> dict:
     }:
         raise ValueError("Reuse the single production MCP endpoint without OAuth overrides")
     contract = json.loads((ROOT / "contracts" / "hosted-tools.json").read_text())
-    tools = set(contract["tools"])
+    tools = set(contract["tools"]) | set(contract["authoringTools"])
     dbt_inputs = {field for fields in (*contract["dbtRequiredFields"].values(), *contract["dbtCommandOptionalFields"].values()) for field in fields}
     for name in REQUIRED_SKILLS:
         skill = files[f"skills/{name}/SKILL.md"].decode("utf-8")

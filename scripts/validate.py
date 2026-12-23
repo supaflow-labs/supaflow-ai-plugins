@@ -270,6 +270,8 @@ def main() -> None:
     if openai.get("logo") != "../../plugins/supaflow/assets/logo.png":
         raise ValueError("OpenAI logo source must reference the packaged Supaflow logo")
 
+    if contract.get("authoringTools") != ["models_list", "models_get", "models_prepare_draft", "models_save_draft", "models_revert_draft", "models_archive", "models_restore", "models_validate", "models_publish"]:
+        raise ValueError("Unexpected model authoring tool set")
     if contract.get("memberTools") != ["workspaces_list", "metrics_search", "metrics_describe", "metric_query", "query_results", "jobs_cancel"]:
         raise ValueError("Unexpected member tool set")
     tools = contract.get("tools")

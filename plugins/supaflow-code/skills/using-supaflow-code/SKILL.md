@@ -1,6 +1,6 @@
 ---
 name: using-supaflow-code
-description: Use Supaflow in local Codex with the CLI and its stdio MCP server for pipeline operations, dbt projects, or private-agent setup and diagnostics. Not for hosted MCP tools, browser chat, or cloud sessions.
+description: Use Supaflow in local Codex with the CLI and its stdio MCP server for semantic model authoring, published business metrics, job metrics, pipeline operations, dbt projects, or private-agent setup and diagnostics. Not for hosted MCP tools, browser chat, or cloud sessions.
 ---
 
 # Supaflow Code
@@ -11,9 +11,13 @@ Prefer the package's `supaflow-local` stdio MCP tools. Resolve actual host/plugi
 
 ## Select the workflow
 
+- Use “Answer a business question” for published business metrics and customer totals.
+- Use “Edit a Catalog model” for semantic model authoring and review decisions.
+- Use “Work with a dbt project” for dbt SQL, transformations and tests.
+
 - Datasource creation, credential configuration, and catalogs: [datasources](../supaflow-code-datasources/SKILL.md).
 - Pipeline plans, object scope, edits, syncs and project deletion: [pipelines](../supaflow-code-pipelines/SKILL.md).
-- Job polling, metrics, diagnostics, and cancellation: [jobs](../supaflow-code-jobs/SKILL.md).
+- Job polling, job metrics, diagnostics, and cancellation: [jobs](../supaflow-code-jobs/SKILL.md).
 - Cron, timezone, and execution history: [schedules](../supaflow-code-schedules/SKILL.md).
 - For Docker agent diagnostics, lifecycle changes and connector deployment, start with the [agent workflow](../manage-supaflow-agent/SKILL.md).
 
@@ -76,12 +80,34 @@ Follow the [connector workflow](../build-supaflow-connector/SKILL.md) first. Req
 
 For a requested build and deployment, first follow the [Python connector skill](../build-supaflow-connector/SKILL.md), then pass its verified artifact directory to the [private agent deployment skill](../manage-supaflow-agent/SKILL.md). It checks the intended host, Docker container and minimum platform version before running `supaflow connectors dev deploy`.
 
+## Cancel a job
+
+Use only offered tools. Read fresh status in the same workspace with the workflow that started the job. Stop if status is unavailable, the target changed or the job is outside `queued`, `picked` or `running`. Show the exact job ID and state, explain the interruption and ask for explicit confirmation immediately before calling `jobs_cancel` once. Use the same status read to verify the outcome. Never retry an uncertain cancellation.
+
 ## Answer a business question
 
 Use `metrics_search` with short terms and browse all pages without keywords before concluding no match. Report incomplete discovery. Use `metrics_describe` with the stable model name. Check population, dates, joins and filters. Show competing definitions and ask before spending credits. Explain missing measures or data. An eligible count is not a customer total. A cumulative snapshot cannot establish monthly collections.
 
 For a match, pin the described revision in `metric_query` and resolve dates to explicit UTC ranges. Keep filters and publication on follow-ups and explain grouping changes. On `STALE_REVISION`, describe again and confirm before another run. Stop on denial, duplicate keys or incompatible joins. Never retry a metric as SQL.
 
+For status and cancellation, use `query_results` when offered and match the exact published metric job ID. Follow “Cancel a job” before cancelling. Never resubmit to poll or recover expiry. Report publication, grouping, filters, nulls, additional stored rows and worker truncation. Request an ungrouped metric for totals. Never sum percentages.
+
+## Explore with SQL
+
 Only offer separate `query_execute` exploration when available to an authorized workspace owner with project edit access. Wait for explicit agreement. Confirm source and grain against the catalog without refreshing it. Submit one managed Lake SELECT and label the result Exploratory with source and assumptions. Refer warehouse questions to the warehouse's own tools.
 
-Poll `query_results` by job ID. Never resubmit to poll or recover expiry. Cancel an active job with `jobs_cancel` only after confirmation. Report publication, grouping, filters, nulls, additional stored rows and worker truncation. Request an ungrouped metric for totals. Never sum percentages.
+## Edit a Catalog model
+
+Use only offered tools. Resolve `workspaces_list`, then `datasources_list` and `datasources_catalog` without refresh. Request with_fields=true for columns. Use `models_list` and `models_get` to inspect the head, generation and decisions. Confirm grain, keys, joins and filters.
+
+Preview focused changes with `models_prepare_draft`. Fields merge by name. Other arrays replace in full. Null deletes a property. Preserve unrelated decisions and include accepted values in the resulting definition. Show the diff, removed paths and dependencies. Stop for approval. Repeat exactly the reviewed proposal with approval and confirm=true in `models_save_draft`. Report success only with the returned revision and share the Catalog link. On a binding or name error, stop without guessing a table, renaming or restoring. A save grants no further approval.
+
+Preview every subsequent action separately. Show its impact and obtain fresh confirmation before repeating with approval and confirm=true. On conflict read the head and preview again. For `models_revert_draft` show decision changes. Explain when the proposal changed even if both decisions say declined. Undo only your own eligible batch. Never fall back to shared discard. Use `models_archive` to retire a named model and identify any publication that will stop serving queries. `models_restore` resumes that publication without publishing draft edits.
+
+## Validate a Catalog model
+
+Preview `models_validate` and confirm estimated billable jobs before running missing checks. For status and cancellation, use `models_validate(mode="poll")` on the same model. Match the editing revision, check ID and job ID. Stop on any mismatch. Never resubmit to poll. Preview remaining work and ask again. Check ready, review_blocked and every outcome even when failures is empty. Keep results private. For your own active validation, name every check sharing the job before following “Cancel a job”.
+
+## Publish a Catalog model
+
+Preview `models_publish`. Report blockers, partial joins and empty metrics. Only publish a ready, reviewed diff after separate owner confirmation with the current approval and confirm=true. Verify through published metric tools only when offered.

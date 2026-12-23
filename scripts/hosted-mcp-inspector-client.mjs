@@ -3,7 +3,7 @@ import { isDeepStrictEqual, promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { McpRetryableError, McpRpcError } from './test-hosted-mcp-oauth.mjs';
+import { EDITOR_SKILL_URI, McpRetryableError, McpRpcError } from './test-hosted-mcp-oauth.mjs';
 
 const executeFile = promisify(execFile);
 
@@ -87,10 +87,15 @@ export function createInspectorClient(mcpUrl, {
   let skillCheck;
 
   async function rpc(method, params = {}) {
-    if (!['tools/list', 'tools/call', 'skills/list', 'skills/get'].includes(method)) throw new Error('Unsupported Inspector method');
+    if (method === 'resources/read') {
+      if (params.uri !== EDITOR_SKILL_URI) throw new Error('Unsupported Inspector resource');
+    } else if (!['tools/list', 'tools/call', 'skills/list', 'skills/get'].includes(method)) {
+      throw new Error('Unsupported Inspector method');
+    }
     const args = ['--cli', '--server-url', mcpUrl, '--transport', 'http',
       '--client-id', clientId, '--stored-auth-only', '--method', method, '--format', 'json', '--quiet'];
     if (method === 'tools/list') args.push('--strict');
+    if (method === 'resources/read') args.push('--uri', EDITOR_SKILL_URI);
     // Single-skill verification emits one JSON report, even for multiple files.
     if (method === 'skills/get') args.push('--uri', params.uri, '--verify', '--require-digests');
     if (method === 'tools/call') args.push('--tool-name', params.name, '--tool-args-json', JSON.stringify(params.arguments));

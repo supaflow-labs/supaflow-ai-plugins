@@ -283,3 +283,55 @@ import job, imported commit, revision and namespace before continuing. It reuses
 completed jobs and reports earlier jobs that timed out waiting for an agent slot.
 Run the three full-refresh matrices sequentially on an agent with a single
 transformation slot.
+
+## Semantic model authoring on DEV
+
+Run the same nine-tool workflow on a disposable model per transport. Use an
+authorized workspace owner with model authoring enabled, a query project and
+the synthetic two-customer Lake fixture. Check CLI authentication against the
+local app first. For hosted OAuth, use the [DEV client and callback](dev-hosted-mcp/README.md)
+and clear other lifecycle modes. The Inspector adapter can use its own DEV
+registration and stored login. Keep the environment and run logs private.
+
+```sh
+export SUPAFLOW_APP_URL=http://localhost:3000
+export SUPAFLOW_MCP_URL=http://localhost:3000/mcp
+export SUPAFLOW_E2E_WORKSPACE_ID='<DEV workspace UUID>'
+export SUPAFLOW_E2E_MODEL_DATASOURCE='<Lake destination UUID>'
+export SUPAFLOW_E2E_MODEL_SCHEMA='<physical schema containing expansion_audience>'
+export SUPAFLOW_CLI_BIN="$PWD/../supaflow-cli/bin/supaflow.mjs"
+export SUPAFLOW_LIVE_MUTATIONS=true
+export SUPAFLOW_E2E_DESTINATION_WRITES_ACK=I_ACCEPT_TEST_DESTINATION_WRITES
+node scripts/test-model-authoring.mjs cli
+node scripts/test-model-authoring.mjs stdio
+node scripts/test-model-authoring.mjs hosted
+```
+
+Each run saves a named draft with a deliberately duplicated as_of_date key,
+checks blocked publication and private validation access, then repairs the key
+to customer_key. It verifies approval freshness and job reuse after a wording
+edit. It publishes and checks the paid_invoice_amount sum of USD 24,000 and the
+customer_name split of USD 12,200 for Northstar Demo Labs and USD 11,800 for
+Orchard Demo Industries. Expect three validation jobs and two governed queries.
+If only the key was submitted before the server returned, the runner waits
+for it to pass and confirms a fresh plan for just the unsubmitted metric.
+The archive check requires a pinned query rejection without creating a job.
+A manual save must refuse undo. Positive undo requires generated decisions
+and is covered by `semantic_review_fixture.sql` in the platform 247 rollback
+suite and by the app `modelAuthoring` tests. The runner leaves generation
+and catalog refresh untouched.
+
+The runner discards a temporary shared draft, archives, restores and checks
+the publication identity before archiving again. On failure, inspect the
+printed model and job IDs before any further action. If cleanup could not
+be verified, check active and archived lists and archive only the disposable
+model identified in that run after reviewing its state. Never resubmit a job
+to check progress. Use `node --test scripts/test-model-authoring.test.mjs`
+for the offline lifecycle and failure cases.
+
+For a restricted member editor, run the hosted OAuth or Inspector runner
+`scripts/test-hosted-mcp-oauth.mjs` with `SUPAFLOW_AUTHORING_MEMBER=true`.
+Add `SUPAFLOW_METRICS_MEMBER=true` when published metrics are granted too.
+These read-only probes require the seven editor tools, scoped Catalog guidance
+and workspace discovery. They check denied tools without submitting a job.
+Use the metrics flag alone for a metrics-only member.

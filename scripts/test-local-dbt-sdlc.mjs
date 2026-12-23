@@ -38,10 +38,13 @@ for (const operation of [
 cliCommands.dbt_files_get = ['dbt', 'files', 'get'];
 cliCommands.dbt_files_save = ['dbt', 'files', 'save'];
 cliCommands.dbt_docs_save = ['dbt', 'docs', 'save'];
-export function createCliCall(workspace, executable) {
+export function createCliCall(workspace, executable, jsonCommands = []) {
   return async function cliCall(name, input) {
-    const argv = ['--workspace', workspace, ...cliCommands[name]];
-    for (const [field, value] of Object.entries(input)) {
+    const stdin = jsonCommands.includes(name);
+    const [group, ...action] = name.split('_');
+    const command = stdin ? [group, action.join('-'), '--stdin'] : cliCommands[name];
+    const argv = ['--workspace', workspace, ...command];
+    for (const [field, value] of Object.entries(stdin ? {} : input)) {
       if (field === 'content') {
         argv.push('--file=-');
         continue;
@@ -72,14 +75,16 @@ export function createCliCall(workspace, executable) {
         maxBuffer: 32 * 1024 * 1024,
         timeout: 90000,
       });
-      if (name === 'dbt_files_save') pending.child.stdin.end(input.content);
+      if (stdin) pending.child.stdin.end(JSON.stringify(input));
+      else if (name === 'dbt_files_save') pending.child.stdin.end(input.content);
       const { stdout } = await pending;
       return JSON.parse(stdout);
     } catch (error) {
       // execFile's message includes argv. Use the CLI's diagnostic instead.
       let detail;
       try {
-        detail = JSON.parse(error.stdout).error?.message;
+        const diagnostic = JSON.parse(error.stdout).error;
+        detail = stdin ? [diagnostic?.code, diagnostic?.message].filter(Boolean).join(' ') : diagnostic?.message;
       } catch {
         detail = error.stderr
           ?.trim()
@@ -127,6 +132,7 @@ export async function stdioClient(workspace, executable) {
     );
     return {
       close,
+      listTools: async () => (await rpc('tools/list', {})).tools.map(tool => tool.name),
       call: async (name, args) => {
         const response = await rpc('tools/call', { name, arguments: args });
         if (response.isError) {
