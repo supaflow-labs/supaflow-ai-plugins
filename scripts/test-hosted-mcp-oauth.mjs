@@ -428,10 +428,28 @@ export function checkToolScopes(tool, clientType) {
   }
 }
 
-export function checkCatalog(tools, contract, clientType, destructiveTools, member = false) {
-  if (member) {
+export function checkCatalog(tools, contract, clientType, destructiveTools, member = false, editor = false) {
+  if (editor) {
+    const names = new Set(['workspaces_list','datasources_list','datasources_catalog', ...(member ? contract.memberTools : [])]);
+    const expected = contract.tools.filter(name => names.has(name));
+    expected.splice(1,0,...contract.authoringTools.filter(name=>!['models_validate','models_publish'].includes(name)));
+    contract = { ...contract, tools: expected };
+    destructiveTools = ['models_save_draft','models_archive','models_revert_draft', ...(member ? ['jobs_cancel'] : [])];
+  } else if (member) {
     contract = { ...contract, tools: contract.memberTools };
     destructiveTools = ['jobs_cancel'];
+  } else {
+    const offered = new Set(tools?.map(t => t.name));
+    const extra = (contract.authoringTools ?? []).filter(name => offered.has(name));
+    const core = (contract.authoringTools ?? []).filter(n => !['models_validate','models_publish'].includes(n));
+    if (extra.length && (core.some(n => !offered.has(n)) ||
+        (offered.has('models_validate') && !offered.has('models_publish')))) {
+      throw new Error('Incomplete model authoring permissions in tools/list');
+    }
+    const expected = [...contract.tools];
+    expected.splice(2, 0, ...extra);
+    contract = { ...contract, tools: expected };
+    if (Array.isArray(destructiveTools)) destructiveTools = destructiveTools.filter(n => !n.startsWith('models_') || offered.has(n));
   }
   if (!isDeepStrictEqual(tools?.map(tool => tool.name), contract.tools)) {
     throw new Error('tools/list does not match contracts/hosted-tools.json');
@@ -448,6 +466,18 @@ export function checkCatalog(tools, contract, clientType, destructiveTools, memb
     if (destructiveTools && (typeof annotations?.destructiveHint !== 'boolean' ||
         (annotations.destructiveHint && annotations.readOnlyHint !== false))) {
       throw new Error('Invalid destructive annotation for ' + name);
+    }
+    if (name.startsWith('models_')) {
+      const required = name === 'models_list' ? ['workspace_id'] : ['workspace_id','datasource','model'];
+      if (name === 'models_save_draft') required.push('confirm','approval');
+      if (name === 'models_revert_draft') required.push('action');
+      const properties = inputSchema?.properties;
+      if (!isDeepStrictEqual(required.sort(), [...(inputSchema?.required ?? [])].sort()) ||
+          (name === 'models_validate' && properties?.mode?.default !== 'missing') ||
+          (['models_save_draft','models_prepare_draft'].includes(name) &&
+            ['changes','decisions'].some(field=>!isDeepStrictEqual(properties?.[field]?.default, []))) ||
+          (name === 'models_save_draft' && annotations.destructiveHint !== true))
+        throw Error('Unexpected model tool schema or annotations for ' + name);
     }
     if (!name.startsWith('dbt_')) continue;
     const required = contract.dbtRequiredFields[name];
@@ -498,7 +528,20 @@ function workspaceIndex(rows) {
   return index;
 }
 
-export async function checkMemberAccess(client) {
+export const EDITOR_SKILL_URI = 'skill://using-supaflow/SKILL.md';
+
+export async function checkMemberAccess(client, { editor = false, member = false } = {}) {
+  if (editor) {
+    const { skills, nextCursor } = await client.rpc('skills/list', {});
+    if (nextCursor != null || skills?.length !== 1 || skills[0]?.uri !== EDITOR_SKILL_URI) {
+      throw Error('Missing scoped editor skill');
+    }
+    const { contents } = await client.rpc('resources/read', { uri: EDITOR_SKILL_URI });
+    const text = contents?.[0]?.text;
+    if (contents?.length !== 1 || contents[0]?.uri !== EDITOR_SKILL_URI || typeof text !== 'string' ||
+        !text.includes('models_prepare_draft') || /query_execute|models_publish|models_validate|jobs_status/.test(text) ||
+        text.includes('metrics_search') !== member) throw Error('Wrong editor skill capabilities');
+  }
   const listed = await readIdentityResult(client, 'workspaces_list', ['workspaces']);
   const [workspace_id] = workspaceIndex(listed.workspaces).keys();
   if (!workspace_id) throw new Error('Member probe requires a workspace');
@@ -1465,15 +1508,19 @@ export async function runLiveParity(
   }
 }
 
-async function main() {
+export async function runHosted(authoring) {
   const clientId = requiredEnvironment('SUPAFLOW_OAUTH_CLIENT_ID');
   const testClient = process.env.SUPAFLOW_MCP_TEST_CLIENT || 'direct';
   if (!['direct', 'inspector'].includes(testClient)) throw new Error('SUPAFLOW_MCP_TEST_CLIENT must be direct or inspector');
   const listJobsOnly = process.env.SUPAFLOW_LIST_JOBS_ONLY === 'true';
   const listInventoryOnly = process.env.SUPAFLOW_LIST_INVENTORY_ONLY === 'true';
+  const editor = process.env.SUPAFLOW_AUTHORING_MEMBER === 'true';
   const member = process.env.SUPAFLOW_METRICS_MEMBER === 'true';
   const oauthOnly = process.env.SUPAFLOW_OAUTH_ONLY === 'true';
   const identityOnly = process.env.SUPAFLOW_IDENTITY_ONLY === 'true';
+  if (authoring && (listJobsOnly || listInventoryOnly || member || editor || oauthOnly || identityOnly || process.env.SUPAFLOW_DBT_SDLC === 'true')) {
+    throw new Error('Clear other hosted lifecycle modes before testing model authoring');
+  }
   if (identityOnly && (oauthOnly || !process.env.SUPAFLOW_MCP_URL?.trim())) {
     throw new Error('Identity verification needs an explicit MCP URL and SUPAFLOW_OAUTH_ONLY unset');
   }
@@ -1490,7 +1537,7 @@ async function main() {
     const redirectUri = requiredEnvironment('SUPAFLOW_OAUTH_REDIRECT_URI');
     const oauthSession = await authorize({ clientId, redirectUri, mcpUrl, timeoutMs });
     await oauthSession.refresh();
-    client = createMcpClient(mcpUrl, oauthSession);
+    client = createMcpClient(mcpUrl, oauthSession, authoring ? { requestTimeoutMs: 90000 } : undefined);
   }
 
   const contractUrl = new URL('../contracts/hosted-tools.json', import.meta.url);
@@ -1502,10 +1549,13 @@ async function main() {
     const fixture = process.env.SUPAFLOW_DESTRUCTIVE_TOOLS_CONTRACT ||
       (identityOnly && new URL('../../supaflow-cli/tests/fixtures/hosted-destructive-tools.json', import.meta.url));
     checkCatalog(toolList.tools, contract, testClient,
-      fixture ? JSON.parse(await readFile(fixture, 'utf8')) : undefined, member);
+      fixture ? JSON.parse(await readFile(fixture, 'utf8')) : undefined, member, editor);
+    expectedTools = toolList.tools.map(t => t.name);
     console.log(`PASS tools/list count=${toolList.tools.length}`);
-    if (member) {
-      await checkMemberAccess(client);
+    if (member || editor) {
+      await checkMemberAccess(client, { editor, member });
+      lifecycleCompleted = true;
+      expectedTools = ['workspaces_list'];
       console.log('PASS member workspaces_list and direct admin tool denials');
       return;
     }
@@ -1514,8 +1564,19 @@ async function main() {
       console.log('PASS auth_status and workspaces_list verified (read-only)');
     }
     if (testClient === 'inspector') {
-      const result = await client.verifySkills(contract.tools);
+      const result = await client.verifySkills(expectedTools);
       console.log(`PASS hosted skills/list and skills/get verified skills=${result.skills} resources=${result.resources} tools_covered=${result.tools_covered}`);
+    }
+    if (authoring) {
+      const { hostedCall, metricCalls, runModelAuthoring } = await import('./model-authoring.mjs');
+      const required = [...contract.authoringTools, ...metricCalls];
+      if (required.some(name => !expectedTools.includes(name))) throw new Error('Full model authoring access required');
+      const { workspaces } = content(await client.callTool('workspaces_list', {}));
+      if (!workspaces.some(w => w.id === authoring.workspace)) throw Error('Fixture workspace unavailable');
+      expectedTools = [...required, 'workspaces_list'];
+      await runModelAuthoring(hostedCall(client, authoring.workspace), authoring);
+      lifecycleCompleted = true;
+      return;
     }
     if (identityOnly) return;
     if (oauthOnly) {
@@ -1633,15 +1694,15 @@ async function main() {
   } finally {
     if (client.writeReport) {
       const report = await client.writeReport(process.env.SUPAFLOW_MCP_TEST_REPORT || 'artifacts/hosted-mcp/inspector-report.json', expectedTools, lifecycleCompleted);
-      if (lifecycleCompleted && process.env.SUPAFLOW_DBT_SDLC === 'true' && report.missing_tools.length) {
-        throw new Error('Missing Inspector dbt lifecycle calls: ' + report.missing_tools.join(', '));
+      if (lifecycleCompleted && (authoring || process.env.SUPAFLOW_DBT_SDLC === 'true') && report.missing_tools.length) {
+        throw new Error('Missing Inspector lifecycle calls: ' + report.missing_tools.join(', '));
       }
     }
   }
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  main().catch((error) => {
+  runHosted().catch((error) => {
     console.error(`FAIL ${error instanceof Error ? error.message : 'Unknown error'}`);
     process.exitCode = 1;
   });

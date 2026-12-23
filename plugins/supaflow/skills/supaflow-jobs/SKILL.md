@@ -16,6 +16,8 @@ Follow [the connection/workspace gate](../using-supaflow/SKILL.md), [safety rule
 
 ## Monitor an existing job
 
+For validation, use `models_validate(mode="poll")` on the same model and match the editing revision, check ID and job ID. Name every check sharing the job before cancelling. For a published metric, use `query_results` with the exact job ID. Stop if the matching status is unavailable. The remaining monitoring steps apply only to ordinary jobs.
+
 1. Call `jobs_status(id)` and read `job.status` and `job.statusMessage`. Hosted polling is wrapped in `job`. Do not assume a top-level status field.
 2. Continue while the job is nonterminal, normally with about 30 seconds between polls using the host's supported waiting mechanism. Keep the user informed during a long run. Do not launch another job, use a local shell for polling, or interpret unchanged state as failure.
 3. Terminal states are `completed`, `completed_with_warning`, `failed`, `cancelled`, `timed_out`, and `skipped`. Once terminal, call `jobs_get(id)` before the final summary. A skipped job finished without executing the requested work. For that job, report its returned reason and available details, stop polling, and do not automatically rerun or attempt recovery.
@@ -36,4 +38,4 @@ Explain the narrowest next action. Do not automatically rerun, reset the destina
 
 ## Cancel
 
-Read the exact `jobs_status` first and continue only for `queued`, `picked`, or `running`. Show the job's ID, state, and processing interruption, obtain explicit confirmation immediately before `jobs_cancel`, then reread status and report the verified state. Host `Always allow` or a tool approval click does not replace that confirmation.
+Follow “Cancel a job” in the entry rules with the matching status read above. Obtain explicit confirmation immediately before `jobs_cancel` and verify with the same read. Host `Always allow` or a tool approval click does not replace that confirmation.

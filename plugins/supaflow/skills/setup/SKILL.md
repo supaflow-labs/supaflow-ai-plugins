@@ -16,16 +16,16 @@ If access is denied, check the active Supaflow account and saved permissions bef
 
 ## Connect and choose the workspace
 
-1. Call **only** `auth_status` first. Wait for `authenticated: true` and a user ID before any other call. On failure, stop all tool calls and give reconnection guidance.
-2. For workspace choices, use the returned `workspaces` or, if unavailable, `workspaces_list`. Choose the next action from the result.
+1. If offered, call **only** `auth_status` first. Wait for `authenticated: true` and a user ID before any other call. On failure, stop all tool calls and give reconnection guidance.
+2. If the server omits the identity tool, disclose that identity details are unavailable and use `workspaces_list` to resolve the workspace. Never use this fallback after an identity error. For workspace choices, use the returned `workspaces` or, if unavailable, `workspaces_list`. Choose the next action from the result.
 
 | Workspaces | What to do this turn |
 |---|---|
-| One, or one explicitly chosen | For requested connections, **continue now**. Wait for `workspaces_list` to confirm the intended `workspace_id`, then call `datasources_list` with that ID, `sort: "updated_at"`, `offset: 0` and `limit: 200`. Finish the inventory before answering. |
+| One, or one explicitly chosen | For requested connections, **continue now** if inventory is offered. Otherwise explain the access limit and stop. Wait for `workspaces_list` to confirm the intended `workspace_id`, then call `datasources_list` with that ID, `sort: "updated_at"`, `offset: 0` and `limit: 200`. Finish the inventory before answering. |
 | Multiple with no choice | The match is ambiguous. Show each workspace name and ID and ask the user to choose. Stop before looking up any connections. |
 | None or requested workspace unavailable | Report the access issue and stop. |
 
-Include the verified `user_id` and account in the final answer, even when asking a question. Show `organization_name` and `organization_id` together. If only the name is missing, show the ID and leave the name unknown. A null organization ID means a personal account.
+When identity is available, include the verified `user_id` and account in the final answer, even when asking a question. Show `organization_name` and `organization_id` together. If only the name is missing, show the ID and leave the name unknown. A null organization ID means a personal account.
 
 If the connection is missing or unauthorized, guide the user to connect Supaflow in the host’s plugin settings and complete OAuth. In Claude, open the installed plugin and look under **Overview → Connectors** for **supaflow**. Choose **Connect** if needed, or use **Finish setup** if offered. New users can [create a Supaflow account](https://app.supa-flow.io/sign-up); existing users can [sign in](https://app.supa-flow.io/sign-in). If password sign-in is needed on an email-code screen, use **Use another method** → **Sign in with your password**. Enter credentials only in Supaflow's sign-in form, never in chat. Stop until authorization is complete, then rerun the gate; do not retry authentication indefinitely or substitute terminal authentication.
 

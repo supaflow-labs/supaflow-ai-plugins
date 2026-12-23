@@ -20,8 +20,41 @@ class McpSkillsTests(unittest.TestCase):
         cls.hosted = build.catalog("hosted")
         cls.local = build.catalog("local")
 
+    def test_semantic_routing_and_confirmation_boundaries(self):
+        for docs, entry in [(self.hosted, "using-supaflow"), (self.local, "using-supaflow-code")]:
+            text = docs[entry + "/SKILL.md"]
+            metadata, _, body = text[4:].partition("---\n")
+            for intent in ["semantic model authoring", "published business metrics", "job metrics", "dbt"]:
+                self.assertIn(intent, metadata.lower())
+                self.assertIn(intent, body.lower())
+            for guard in ["Fields merge by name", "Other arrays replace", "Preserve unrelated decisions",
+                          "billable jobs", "review_blocked", "failures is empty", "Never fall back",
+                          "Stop for approval", "only when offered"]:
+                self.assertIn(guard, text)
+        setup = self.hosted["setup/SKILL.md"]
+        self.assertIn("identity details are unavailable", setup)
+        self.assertIn("Never use this fallback after an identity error", setup)
+
+    def test_cancel_uses_the_status_available_for_each_job(self):
+        for files, entry, jobs in [(self.hosted, "using-supaflow", "supaflow-jobs"),
+                                   (self.local, "using-supaflow-code", "supaflow-code-jobs")]:
+            text = files[entry + "/SKILL.md"]
+            validation = text.split("## Validate a Catalog model")[1].split("## ")[0]
+            self.assertIn('models_validate(mode="poll")', validation)
+            self.assertIn("editing revision, check ID and job ID", validation)
+            self.assertNotIn("jobs_status", validation)
+            self.assertIn("every check sharing the job", validation)
+            rule = text.split("## Cancel a job")[1].split("## ")[0]
+            for guard in ["queued", "picked", "running", "immediately before", "once", "verify"]:
+                self.assertIn(guard, rule)
+            guide = files[jobs + "/SKILL.md"]
+            for source in ["models_validate", "query_results", "jobs_status"]:
+                self.assertIn(source, guide)
+                self.assertIn(source, self.hosted["using-supaflow/safety.md"])
+
     def test_every_tool_has_a_workflow_on_its_own_server(self):
         hosted = set(json.loads((ROOT / "contracts/hosted-tools.json").read_text())["tools"])
+        hosted.update(json.loads((ROOT / "contracts/hosted-tools.json").read_text())["authoringTools"])
         # The CLI waits for catalog restoration itself. Each server also tests
         # its generated catalog against its own actual tool registry.
         hosted_only = {"datasources_catalog_reset_status"}

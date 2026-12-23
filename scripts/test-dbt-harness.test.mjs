@@ -37,11 +37,12 @@ test('stdio reports the MCP tool error text without echoing the request', async 
       if (id === undefined) return;
       const result = method === 'tools/call' ? {isError:true, content:[
         {type:'text', text:'CONFLICT: refresh the file'}
-      ]} : {};
+      ]} : method === 'tools/list' ? {tools:[{name:'models_get'}]} : {};
       console.log(JSON.stringify({jsonrpc:'2.0', id, result}));
     });
   `, stdioClient);
   t.after(client.close);
+  assert.deepEqual(await client.listTools(), ['models_get']);
   await assert.rejects(client.call('dbt_files_save', {content:'private-content'}), error => {
     assert.match(error.message, /dbt_files_save.*CONFLICT: refresh the file/);
     assert.doesNotMatch(error.message, /private-content/);
@@ -171,4 +172,20 @@ test('dbt polling retries transient status reads and requires a clean completion
   }, 'fixture', 0);
   assert.equal(calls, 2);
   await assert.rejects(waitForJob(async () => ({ job: { status: 'completed_with_warning' } }), 'fixture', 0), /Fixture job fixture completed_with_warning/);
+});
+
+test('model commands use hyphenated subcommands and JSON stdin, retaining metric error codes', async t => {
+  const call = await fakeCli(t, `
+    const input = JSON.parse(require('node:fs').readFileSync(0, 'utf8'));
+    if (process.argv[4] === 'query') {
+      console.log(JSON.stringify({error:{code:'ACCESS_DENIED',message:'Check access'}}));
+      process.exit(1);
+    }
+    console.log(JSON.stringify({argv:process.argv.slice(2),input}));
+  `, (workspace, file) => createCliCall(workspace, file, ['models_save_draft', 'query_results']));
+  const input = { approval: 'private-value', confirm: true, changes: [{ name: 'one' }] };
+  assert.deepEqual(await call('models_save_draft', input), {
+    argv: ['--workspace','workspace','models','save-draft','--stdin','--json'], input,
+  });
+  await assert.rejects(call('query_results', { job_id: 'id' }), /ACCESS_DENIED/);
 });

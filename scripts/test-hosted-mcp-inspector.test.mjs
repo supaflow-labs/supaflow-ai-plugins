@@ -653,3 +653,90 @@ test('Inspector preserves numeric RPC denials and rejects other errors without l
   await assert.rejects(probe(-32601).callTool('jobs_get', {}, {quiet:true}),
     error => error.rpcCode === -32601 && !error.message.includes('private'));
 });
+
+function authoringFixture() {
+  const tools = fixtureTools();
+  const hints = [...destructive, 'models_save_draft', 'models_revert_draft', 'models_archive', 'models_publish'];
+  const models = contract.authoringTools.map(name => {
+    const readOnlyHint = ['models_list','models_get','models_prepare_draft'].includes(name);
+    const required = ['workspace_id'];
+    const properties = {};
+    if (name !== 'models_list') required.push('model','datasource');
+    if (name === 'models_save_draft') required.push('approval','confirm');
+    if (name === 'models_revert_draft') required.push('action');
+    if (name === 'models_validate') properties.mode = {default:'missing'};
+    if (['models_prepare_draft','models_save_draft'].includes(name)) Object.assign(properties,{changes:{default:[]},decisions:{default:[]}});
+    return { name, inputSchema:{required,properties}, annotations: {readOnlyHint, destructiveHint: hints.includes(name)},
+      _meta: {securitySchemes: [{type:'oauth2', scopes:['user:org:read',readOnlyHint ? 'supaflow:read' : 'supaflow:write']}] } };
+  });
+  return { tools, hints, models };
+}
+
+test('optional model workflows require complete editor access and owner-only validation', () => {
+  const { tools, hints, models } = authoringFixture();
+  const verify = extra => checkCatalog([...tools.slice(0,2), ...extra, ...tools.slice(2)], contract, 'inspector', hints);
+  verify([]);
+  verify(models);
+  verify(models.slice(0,7));
+  verify(models.filter(t => t.name !== 'models_validate'));
+  const preview = models.find(t=>t.name==='models_prepare_draft');
+  preview.inputSchema.required.push('decisions');
+  assert.throws(()=>verify(models), /schema/);
+  preview.inputSchema.required.pop();
+  assert.throws(() => verify(models.slice(1)), /Incomplete/);
+  assert.throws(() => verify(models.slice(0,-1)), /Incomplete/);
+});
+
+for (const metrics of [false, true]) {
+  test(`Inspector reads the scoped editor skill and probes denials with metrics=${metrics}`, async () => {
+    const { tools, models } = authoringFixture();
+    const expected = new Set(['workspaces_list','datasources_list','datasources_catalog', ...(metrics ? contract.memberTools : [])]);
+    const base = structuredClone(tools.filter(t => expected.has(t.name)));
+    const editor = [base[0], ...models.slice(0,7), ...base.slice(1)];
+    const cancel = editor.find(t=>t.name==='jobs_cancel');
+    if (cancel) Object.assign(cancel.annotations, {destructiveHint:true,readOnlyHint:false});
+    if (cancel) cancel._meta.securitySchemes[0].scopes[1]='supaflow:write';
+    const check = ts=>checkCatalog(ts, contract,'inspector',undefined,metrics,true);
+    const uri = 'skill://using-supaflow/SKILL.md';
+    const calls = [];
+    let text = 'models_prepare_draft' + (metrics ? ' metrics_search' : '');
+    let listed = editor;
+    let returnedUri = uri;
+    const client = createInspectorClient('https://app.test/mcp', { ...options,
+      execute: async (_, args) => {
+        const method = args[args.indexOf('--method') + 1];
+        const tool = args[args.indexOf('--tool-name') + 1];
+        calls.push(method === 'tools/call' ? tool : method);
+        const ok = result => ({stdout: JSON.stringify({result})});
+        if (method === 'tools/list') return ok({tools:listed});
+        if (method === 'skills/list') return ok({skills:[{uri}]});
+        if (method === 'resources/read') {
+          assert.deepEqual(args.slice(-2), ['--uri',uri]);
+          return ok({contents:[{uri:returnedUri,text}]});
+        }
+        if (tool === 'workspaces_list') return ok(reply({workspaces:[workspace]}));
+        throw {code:1,stderr:JSON.stringify({error:{code:-32601}})};
+      },
+    });
+    async function probe() {
+      check((await client.rpc('tools/list')).tools);
+      await checkMemberAccess(client, {editor:true, member:metrics});
+    }
+    await probe();
+    assert.deepEqual(calls, ['tools/list','skills/list','resources/read','workspaces_list','jobs_get','query_execute']);
+    const before = calls.length;
+    await assert.rejects(client.rpc('resources/read',{uri:'skill://unexpected/SKILL.md'}));
+    assert.equal(calls.length,before);
+    returnedUri = 'skill://unexpected/SKILL.md';
+    await assert.rejects(probe(), /skill/);
+    returnedUri = uri;
+    text += ' models_publish';
+    await assert.rejects(probe(), /skill/);
+    text = 'models_prepare_draft' + (metrics ? '' : ' metrics_search');
+    await assert.rejects(probe(), /skill/);
+    listed = [...editor,tools.find(t=>t.name==='jobs_status')];
+    await assert.rejects(probe(),/tools.list/);
+    assert.throws(()=>check([...editor,tools[0]]),/tools.list/);
+    assert.throws(()=>check(editor.filter(t=>t.name!=='models_get')),/tools.list/);
+  });
+}

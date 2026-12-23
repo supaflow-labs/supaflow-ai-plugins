@@ -1,6 +1,7 @@
 {
   "version": "2.1.0",
   "access": "control_plane",
+  "authoringTools": ["models_list", "models_get", "models_prepare_draft", "models_save_draft", "models_revert_draft", "models_archive", "models_restore", "models_validate", "models_publish"],
   "memberTools": ["workspaces_list", "metrics_search", "metrics_describe", "metric_query", "query_results", "jobs_cancel"],
   "tools": [
     "auth_status",
