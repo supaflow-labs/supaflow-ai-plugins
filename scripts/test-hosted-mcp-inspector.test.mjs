@@ -641,17 +641,33 @@ test('member probes require a tool denial, not a missing resource or transient f
   }
 });
 
-test('Inspector preserves numeric RPC denials and rejects other errors without leaking messages', async () => {
+test('direct member probes require server denials for both unavailable tools', async t => {
+  const calls = [];
+  let denial = -32602;
+  t.mock.method(globalThis, 'fetch', async (_, { body }) => {
+    const { params: { name } } = JSON.parse(body);
+    calls.push(name);
+    if (name === 'workspaces_list') return Response.json({ result: reply({ workspaces: [workspace] }) });
+    return Response.json({ error: { code: name === 'jobs_get' ? -32601 : denial } });
+  });
+  const client = createMcpClient('https://app.test/mcp', { accessToken: () => 'fixture' });
+  await checkMemberAccess(client);
+  assert.deepEqual(calls, ['workspaces_list', 'jobs_get', 'query_execute']);
+  for (denial of [-32603, 'tool_not_found', 'auth_required', '-32601']) {
+    await assert.rejects(checkMemberAccess(client), /denial for query_execute/);
+  }
+});
+
+test('Inspector distinguishes numeric RPC errors from local tool lookup failures', async () => {
   const probe = code => createInspectorClient('https://app.test/mcp', { ...options,
-    execute: async (_, args) => {
-      if (args.includes('workspaces_list')) return {stdout:JSON.stringify({result:reply({workspaces:[workspace]})})};
+    execute: async () => {
       throw {code:1,stderr:JSON.stringify({error:{code,message:'private failure'}})};
     },
   });
-  for (const code of [-32601,-32602]) await checkMemberAccess(probe(code));
-  for (const code of [-32603,'auth_required','-32601']) await assert.rejects(checkMemberAccess(probe(code)), /denial/);
-  await assert.rejects(probe(-32601).callTool('jobs_get', {}, {quiet:true}),
-    error => error.rpcCode === -32601 && !error.message.includes('private'));
+  for (const code of [-32601, -32602, 'tool_not_found', 'auth_required', '-32601']) {
+    await assert.rejects(probe(code).callTool('jobs_get', {}, {quiet:true}), error =>
+      error.rpcCode === (Number.isInteger(code) ? code : undefined) && !error.message.includes('private'));
+  }
 });
 
 function authoringFixture() {
@@ -687,15 +703,21 @@ test('optional model workflows require complete editor access and owner-only val
   assert.throws(() => verify(models.slice(0,-1)), /Incomplete/);
 });
 
+function editorFixture(metrics) {
+  const { tools, models } = authoringFixture();
+  const expected = new Set(['workspaces_list','datasources_list','datasources_catalog', ...(metrics ? contract.memberTools : [])]);
+  const base = structuredClone(tools.filter(t => expected.has(t.name)));
+  const editor = [base[0], ...models.slice(0,7), ...base.slice(1)];
+  for (const tool of editor.filter(t => ['metric_query', 'jobs_cancel'].includes(t.name))) {
+    tool.annotations = { destructiveHint: tool.name === 'jobs_cancel', readOnlyHint: false };
+    tool._meta.securitySchemes[0].scopes[1] = 'supaflow:write';
+  }
+  return { tools, editor };
+}
+
 for (const metrics of [false, true]) {
-  test(`Inspector reads the scoped editor skill and probes denials with metrics=${metrics}`, async () => {
-    const { tools, models } = authoringFixture();
-    const expected = new Set(['workspaces_list','datasources_list','datasources_catalog', ...(metrics ? contract.memberTools : [])]);
-    const base = structuredClone(tools.filter(t => expected.has(t.name)));
-    const editor = [base[0], ...models.slice(0,7), ...base.slice(1)];
-    const cancel = editor.find(t=>t.name==='jobs_cancel');
-    if (cancel) Object.assign(cancel.annotations, {destructiveHint:true,readOnlyHint:false});
-    if (cancel) cancel._meta.securitySchemes[0].scopes[1]='supaflow:write';
+  test(`Inspector verifies scoped editor access without calling absent tools with metrics=${metrics}`, async () => {
+    const { tools, editor } = editorFixture(metrics);
     const check = ts=>checkCatalog(ts, contract,'inspector',undefined,metrics,true);
     const uri = 'skill://using-supaflow/SKILL.md';
     const calls = [];
@@ -715,7 +737,7 @@ for (const metrics of [false, true]) {
           return ok({contents:[{uri:returnedUri,text}]});
         }
         if (tool === 'workspaces_list') return ok(reply({workspaces:[workspace]}));
-        throw {code:1,stderr:JSON.stringify({error:{code:-32601}})};
+        throw {code:5,stderr:JSON.stringify({error:{code:'tool_not_found'}})};
       },
     });
     async function probe() {
@@ -723,7 +745,7 @@ for (const metrics of [false, true]) {
       await checkMemberAccess(client, {editor:true, member:metrics});
     }
     await probe();
-    assert.deepEqual(calls, ['tools/list','skills/list','resources/read','workspaces_list','jobs_get','query_execute']);
+    assert.deepEqual(calls, ['tools/list','skills/list','resources/read','workspaces_list']);
     const before = calls.length;
     await assert.rejects(client.rpc('resources/read',{uri:'skill://unexpected/SKILL.md'}));
     assert.equal(calls.length,before);
@@ -738,5 +760,45 @@ for (const metrics of [false, true]) {
     await assert.rejects(probe(),/tools.list/);
     assert.throws(()=>check([...editor,tools[0]]),/tools.list/);
     assert.throws(()=>check(editor.filter(t=>t.name!=='models_get')),/tools.list/);
+  });
+
+  test(`real Inspector checks the restricted editor with metrics=${metrics}`, {
+    skip: !process.env.SUPAFLOW_INSPECTOR_BIN && 'Set SUPAFLOW_INSPECTOR_BIN for the offline CLI test',
+  }, async t => {
+    const dir = await mkdtemp(join(tmpdir(), 'restricted-inspector-'));
+    t.after(() => rm(dir, { recursive: true, force: true }));
+    const { editor } = editorFixture(metrics);
+    for (const tool of editor) {
+      tool.inputSchema.type = 'object';
+      for (const key of tool.inputSchema.required) tool.inputSchema.properties[key] ??= { type: 'string' };
+    }
+    const uri = 'skill://using-supaflow/SKILL.md';
+    const text = 'models_prepare_draft' + (metrics ? ' metrics_search' : '');
+    const responses = {
+      'tools/list': { tools: editor },
+      'skills/list': { skills: [{ uri, frontmatter: { name: 'using-supaflow' }, resources: [{ uri }] }] },
+      'resources/read': { contents: [{ uri, text }] },
+      workspaces_list: reply({ workspaces: [workspace] }),
+    };
+    await writeFile(join(dir, 'responses.json'), JSON.stringify(responses));
+    const server = fileURLToPath(new URL('./fixtures/restricted-member-stdio.mjs', import.meta.url));
+    const client = createInspectorClient('https://mock.invalid/mcp', {
+      clientId: options.clientId,
+      // Replace only the HTTP/OAuth connection. Inspector still does discovery,
+      // argument checks, strict schema validation and tool selection.
+      execute: (bin, args) => promisify(execFile)(bin, [
+        '--cli', '--transport', 'stdio', ...args.slice(args.indexOf('--method')),
+        '--', process.execPath, server, dir,
+      ], { timeout: 20_000, env: { HOME: dir, PATH: process.env.PATH } }),
+    });
+    const { tools } = await client.rpc('tools/list');
+    checkCatalog(tools, contract, 'inspector', undefined, metrics, true);
+    await checkMemberAccess(client, { editor: true, member: metrics });
+    assert.deepEqual([...client.invoked], ['workspaces_list']);
+    // Reproduce the client-side rejection. The fixture would log any real call.
+    for (const name of ['jobs_get', 'query_execute']) {
+      await assert.rejects(client.callTool(name, {}, {quiet:true}), /Inspector tools\/call returned an error/);
+    }
+    assert.equal(await readFile(join(dir, 'calls.txt'), 'utf8'), 'workspaces_list\n');
   });
 }

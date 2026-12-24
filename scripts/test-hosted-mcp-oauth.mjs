@@ -545,6 +545,9 @@ export async function checkMemberAccess(client, { editor = false, member = false
   const listed = await readIdentityResult(client, 'workspaces_list', ['workspaces']);
   const [workspace_id] = workspaceIndex(listed.workspaces).keys();
   if (!workspace_id) throw new Error('Member probe requires a workspace');
+  // Inspector checks tools/list before tools/call. Its local tool_not_found
+  // cannot prove that a server rejected a request. Only direct RPC can.
+  if (client.clientType === 'inspector') return;
   // Random identifiers cannot target a real job or submit work even if admission regresses.
   for (const [name, args] of [
     ['jobs_get', { workspace_id, id: crypto.randomUUID() }],
@@ -1546,6 +1549,7 @@ export async function runHosted(authoring) {
   let expectedTools = member ? contract.memberTools : contract.tools;
   try {
     const toolList = await client.rpc('tools/list', {});
+    if ((member || editor) && toolList.nextCursor != null) throw new Error('Incomplete member tools/list');
     const fixture = process.env.SUPAFLOW_DESTRUCTIVE_TOOLS_CONTRACT ||
       (identityOnly && new URL('../../supaflow-cli/tests/fixtures/hosted-destructive-tools.json', import.meta.url));
     checkCatalog(toolList.tools, contract, testClient,
@@ -1556,7 +1560,10 @@ export async function runHosted(authoring) {
       await checkMemberAccess(client, { editor, member });
       lifecycleCompleted = true;
       expectedTools = ['workspaces_list'];
-      console.log('PASS member workspaces_list and direct admin tool denials');
+      console.log('PASS restricted catalog and workspaces_list');
+      if (editor) console.log('PASS scoped editor skill');
+      if (testClient === 'direct') console.log('PASS direct server denials for jobs_get and query_execute');
+      else console.log('SKIP direct server denials (Inspector rejects unlisted tools locally)');
       return;
     }
     if (identityOnly) {
