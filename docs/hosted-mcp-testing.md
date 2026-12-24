@@ -93,7 +93,7 @@ the top-level copy in the wire response and skips skill verification.
 
 ### Skill discovery and freshness
 
-Every Inspector run checks skills before any fixture changes. Run from the
+Unrestricted Inspector runs check skills before any fixture changes. Run from the
 revision of the [shared Markdown](plugin-skills.md) intended for the target server.
 The runner builds the hosted catalog in memory and checks that its workflows
 mention every advertised tool.
@@ -332,6 +332,16 @@ for the offline lifecycle and failure cases.
 For a restricted member editor, run the hosted OAuth or Inspector runner
 `scripts/test-hosted-mcp-oauth.mjs` with `SUPAFLOW_AUTHORING_MEMBER=true`.
 Add `SUPAFLOW_METRICS_MEMBER=true` when published metrics are granted too.
-These read-only probes require the seven editor tools, scoped Catalog guidance
-and workspace discovery. They check denied tools without submitting a job.
+Both clients check the exact restricted tool list and workspace discovery.
+Editor runs also require all seven editor tools and scoped Catalog guidance.
 Use the metrics flag alone for a metrics-only member.
+
+Inspector rejects unlisted tools locally. To verify server enforcement, also
+run the direct OAuth client with the same grants. It sends probes for
+`jobs_get` and `query_execute` using random identifiers and requires a
+JSON-RPC denial for each. Neither check requires a real job.
+
+To run the offline restricted-editor tests with the real Inspector CLI,
+set `SUPAFLOW_INSPECTOR_BIN` to the executable path and run
+`node --test scripts/test-hosted-mcp-inspector.test.mjs`. The CLI tests use
+a synthetic stdio fixture with and without published metrics, without OAuth.

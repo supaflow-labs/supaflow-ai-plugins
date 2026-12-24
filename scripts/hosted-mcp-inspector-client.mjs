@@ -186,5 +186,5 @@ export function createInspectorClient(mcpUrl, {
     await writeFile(path, JSON.stringify(report, null, 2) + '\n', { mode: 0o600 });
     return report;
   }
-  return { rpc, callTool, invoked, verifySkills, writeReport };
+  return { clientType: 'inspector', rpc, callTool, invoked, verifySkills, writeReport };
 }

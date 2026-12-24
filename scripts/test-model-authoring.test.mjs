@@ -2,6 +2,34 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { modelFixture, runModelAuthoring, hostedCall } from './model-authoring.mjs';
+import { checkUndoPreview, declinedDescription } from './fixtures/model-undo.mjs';
+
+test('undo restores only the declined physical column description to pending', () => {
+  const source = { schema: 'demo', table: 'payments' };
+  const definition = { datasets: [{ name: 'receipts', source, fields: [{ name: 'amount' }] }] };
+  const decision = declinedDescription(source, 'amount', 'generation');
+  const current = { editing_revision_id: 'draft', definition, decisions: [decision] };
+  const preview = {
+    editing_revision_id: 'draft', action: 'undo', decisions_before: [decision], decisions_after: [],
+    decision_changes: [{ path: decision.path, before: 'declined', after: 'pending' }],
+    shared_draft: definition, after: definition,
+  };
+  checkUndoPreview(current, preview);
+  const review = { editing_revision_id: 'draft', decisions: [decision] };
+  checkUndoPreview(review, preview, current);
+  assert.throws(() => checkUndoPreview(review, preview));
+  assert.throws(() => checkUndoPreview({ ...current, editing_revision_id: undefined },
+    { ...preview, editing_revision_id: undefined }));
+  assert.throws(() => checkUndoPreview(review, preview, { ...current, editing_revision_id: 'stale' }));
+  // A matching but malformed path in both responses used to pass.
+  const short = ['description', 'payments', 'amount'];
+  const malformed = [{ ...decision, path: short }];
+  const changes = [{ ...preview.decision_changes[0], path: short }];
+  assert.throws(() => checkUndoPreview({ ...current, decisions: malformed },
+    { ...preview, decisions_before: malformed, decision_changes: changes }));
+  assert.throws(() => checkUndoPreview(current, { ...preview, decision_changes: changes }));
+  assert.throws(() => checkUndoPreview(current, { ...preview, after: { datasets: [] } }));
+});
 
 const contract = JSON.parse(readFileSync(new URL('../contracts/hosted-tools.json', import.meta.url)));
 const env = {
