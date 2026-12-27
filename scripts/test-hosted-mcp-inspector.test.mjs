@@ -681,8 +681,35 @@ function authoringFixture() {
     if (name === 'models_save_draft') required.push('approval','confirm');
     if (name === 'models_revert_draft') required.push('action');
     if (name === 'models_validate') properties.mode = {default:'missing'};
-    if (['models_prepare_draft','models_save_draft'].includes(name)) Object.assign(properties,{changes:{default:[]},decisions:{default:[]}});
-    return { name, inputSchema:{required,properties}, annotations: {readOnlyHint, destructiveHint: hints.includes(name)},
+    if (name === 'models_get') properties.section = { type: 'string', enum: ['datasets','relationships','metrics','review'] };
+    if (['models_prepare_draft','models_save_draft'].includes(name)) {
+      const field = { type: 'string', minLength: 1, maxLength: 255 };
+      const batch = items => ({ type: 'array', items, default: [], maxItems: 200 });
+      properties.changes = batch({ type: 'object' });
+      properties.decisions = batch({
+        type: 'object', additionalProperties: false, required: ['path', 'decision'],
+        properties: {
+          path: { type: 'array', items: { anyOf: [{type:'string'}, {type:'array',items:{type:'string'}}] } },
+          decision: { type: 'string', enum: ['accepted','declined','pending'] },
+          options: {
+            type: 'object', additionalProperties: false,
+            properties: {
+              confirmed: { type: 'boolean' },
+              name: field,
+              description: { type: 'string', maxLength: 2000 },
+              exclude: { type: 'array', items: { ...field } },
+              add_dimensions: { type: 'array', items: { ...field } },
+            },
+          },
+        },
+      });
+      properties.reviewed_catalog_ids = { type: 'array', items: { type: 'string', format: 'uuid' } };
+    }
+    if (name === 'models_save_draft') {
+      properties.confirm = { type: 'boolean', const: true };
+      properties.approval = { type: 'string', minLength: 64, maxLength: 64 };
+    }
+    return { name, inputSchema:{type:'object',additionalProperties:false,required,properties}, annotations: {readOnlyHint, destructiveHint: hints.includes(name)},
       _meta: {securitySchemes: [{type:'oauth2', scopes:['user:org:read',readOnlyHint ? 'supaflow:read' : 'supaflow:write']}] } };
   });
   return { tools, hints, models };
@@ -715,14 +742,61 @@ function editorFixture(metrics) {
   return { tools, editor };
 }
 
-for (const metrics of [false, true]) {
-  test(`Inspector verifies scoped editor access without calling absent tools with metrics=${metrics}`, async () => {
+test('Inspector rejects missing review discovery and incomplete draft decisions on either tool', () => {
+  const { editor } = editorFixture(false);
+  const verify = tools => checkCatalog(tools, contract, 'inspector', undefined, false, true);
+  verify(editor);
+  const rejects = (name, mutate) => {
+    const tools = structuredClone(editor);
+    mutate(tools.find(t => t.name === name).inputSchema.properties);
+    assert.throws(() => verify(tools), new RegExp('schema.*' + name), name + ' ' + mutate);
+  };
+  rejects('models_get', p => delete p.section);
+  rejects('models_get', p => p.section.enum.pop());
+  for (const name of ['models_prepare_draft','models_save_draft']) {
+    for (const field of ['changes', 'decisions']) {
+      rejects(name, p => p[field].maxItems--);
+      rejects(name, p => delete p[field].default);
+    }
+    rejects(name, p => delete p.reviewed_catalog_ids);
+    rejects(name, p => p.decisions.items.required.push('options'));
+    rejects(name, p => p.decisions.items.properties.path.items.anyOf.shift());
+    rejects(name, p => p.decisions.items.properties.decision.enum.pop());
+    rejects(name, p => delete p.decisions.items.properties.options);
+    const option = mutate => rejects(name, p => mutate(p.decisions.items.properties.options));
+    option(o => o.required = ['confirmed']);
+    option(o => o.additionalProperties = true);
+    for (const field of ['confirmed', 'name', 'description', 'exclude', 'add_dimensions']) {
+      option(o => delete o.properties[field]);
+      option(o => o.properties[field].type = 'number');
+    }
+    option(o => o.properties.name.maxLength++);
+    option(o => o.properties.description.maxLength--);
+    option(o => o.properties.confirmed.default = true);
+    option(o => o.properties.exclude.items.type = 'number');
+    option(o => o.properties.add_dimensions.items.maxLength--);
+    // Omission defers a scope decision. Supplying [] marks all dimensions reviewed.
+    option(o => o.properties.add_dimensions.default = []);
+  }
+  rejects('models_save_draft', p => delete p.confirm.const);
+  rejects('models_save_draft', p => p.approval.minLength--);
+});
+
+for (const [authoring, metrics] of [[false, true], [true, false], [true, true]]) {
+  const role = `authoring=${authoring} metrics=${metrics}`;
+  function restrictedFixture() {
     const { tools, editor } = editorFixture(metrics);
-    const check = ts=>checkCatalog(ts, contract,'inspector',undefined,metrics,true);
+    const scoped = authoring ? editor : editor.filter(t => contract.memberTools.includes(t.name));
+    const guidance = scoped.map(t => t.name).join(' ') + (metrics ? ' explicit confirmation' : '');
+    return { tools, scoped, guidance };
+  }
+  test(`Inspector verifies scoped member access without calling absent tools with ${role}`, async () => {
+    const { tools, scoped, guidance } = restrictedFixture();
+    const check = ts=>checkCatalog(ts, contract,'inspector',undefined,metrics,authoring);
     const uri = 'skill://using-supaflow/SKILL.md';
     const calls = [];
-    let text = 'models_prepare_draft' + (metrics ? ' metrics_search' : '');
-    let listed = editor;
+    let text = guidance;
+    let listed = scoped;
     let returnedUri = uri;
     const client = createInspectorClient('https://app.test/mcp', { ...options,
       execute: async (_, args) => {
@@ -742,7 +816,7 @@ for (const metrics of [false, true]) {
     });
     async function probe() {
       check((await client.rpc('tools/list')).tools);
-      await checkMemberAccess(client, {editor:true, member:metrics});
+      await checkMemberAccess(client, {editor:authoring, member:metrics});
     }
     await probe();
     assert.deepEqual(calls, ['tools/list','skills/list','resources/read','workspaces_list']);
@@ -752,32 +826,40 @@ for (const metrics of [false, true]) {
     returnedUri = 'skill://unexpected/SKILL.md';
     await assert.rejects(probe(), /skill/);
     returnedUri = uri;
-    text += ' models_publish';
-    await assert.rejects(probe(), /skill/);
-    text = 'models_prepare_draft' + (metrics ? '' : ' metrics_search');
-    await assert.rejects(probe(), /skill/);
-    listed = [...editor,tools.find(t=>t.name==='jobs_status')];
+    for (const {name} of scoped) {
+      text = guidance.replace(name, name + '_missing');
+      await assert.rejects(probe(), /skill/, name);
+    }
+    for (const name of ['models_publish', 'auth_status', 'jobs_status', 'query_execute',
+      ...(!authoring ? ['models_get', 'datasources_catalog'] : []), ...(!metrics ? ['metric_query'] : [])]) {
+      text = guidance + ' ' + name;
+      await assert.rejects(probe(), /skill/, name);
+    }
+    if (metrics) {
+      text = guidance.replace('explicit confirmation', '');
+      await assert.rejects(probe(), /skill/);
+    }
+    listed = [...scoped,tools.find(t=>t.name==='jobs_status')];
     await assert.rejects(probe(),/tools.list/);
-    assert.throws(()=>check([...editor,tools[0]]),/tools.list/);
-    assert.throws(()=>check(editor.filter(t=>t.name!=='models_get')),/tools.list/);
+    assert.throws(()=>check([...scoped,tools[0]]),/tools.list/);
+    assert.throws(()=>check(scoped.filter(t=>t.name!==(authoring ? 'models_get' : 'metric_query'))),/tools.list/);
   });
 
-  test(`real Inspector checks the restricted editor with metrics=${metrics}`, {
+  test(`real Inspector checks the restricted member with ${role}`, {
     skip: !process.env.SUPAFLOW_INSPECTOR_BIN && 'Set SUPAFLOW_INSPECTOR_BIN for the offline CLI test',
   }, async t => {
     const dir = await mkdtemp(join(tmpdir(), 'restricted-inspector-'));
     t.after(() => rm(dir, { recursive: true, force: true }));
-    const { editor } = editorFixture(metrics);
-    for (const tool of editor) {
+    const { scoped, guidance } = restrictedFixture();
+    for (const tool of scoped) {
       tool.inputSchema.type = 'object';
       for (const key of tool.inputSchema.required) tool.inputSchema.properties[key] ??= { type: 'string' };
     }
     const uri = 'skill://using-supaflow/SKILL.md';
-    const text = 'models_prepare_draft' + (metrics ? ' metrics_search' : '');
     const responses = {
-      'tools/list': { tools: editor },
+      'tools/list': { tools: scoped },
       'skills/list': { skills: [{ uri, frontmatter: { name: 'using-supaflow' }, resources: [{ uri }] }] },
-      'resources/read': { contents: [{ uri, text }] },
+      'resources/read': { contents: [{ uri, text: guidance }] },
       workspaces_list: reply({ workspaces: [workspace] }),
     };
     await writeFile(join(dir, 'responses.json'), JSON.stringify(responses));
@@ -792,8 +874,8 @@ for (const metrics of [false, true]) {
       ], { timeout: 20_000, env: { HOME: dir, PATH: process.env.PATH } }),
     });
     const { tools } = await client.rpc('tools/list');
-    checkCatalog(tools, contract, 'inspector', undefined, metrics, true);
-    await checkMemberAccess(client, { editor: true, member: metrics });
+    checkCatalog(tools, contract, 'inspector', undefined, metrics, authoring);
+    await checkMemberAccess(client, { editor: authoring, member: metrics });
     assert.deepEqual([...client.invoked], ['workspaces_list']);
     // Reproduce the client-side rejection. The fixture would log any real call.
     for (const name of ['jobs_get', 'query_execute']) {

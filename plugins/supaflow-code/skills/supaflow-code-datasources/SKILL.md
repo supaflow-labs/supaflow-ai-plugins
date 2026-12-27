@@ -9,13 +9,39 @@ Read [entry rules](../using-supaflow-code/SKILL.md) and [setup](../using-supaflo
 
 Discover existing connections with `datasources_list` or use `datasources_get` for a known identifier. CLI list responses contain `data`, `total`, `limit`, `offset`. Page broad scans rather than assuming the default first 25 items is exhaustive. Use `connectors_list` for the authenticated connector inventory and `docs` for connector prerequisites.
 
-For creation, use `datasources_init` or `supaflow datasources init` for connector-specific properties. Let the user configure secrets locally, never through chat. Review the role and non-secret settings and obtain approval before passing the prepared file path as `from_file` to `datasources_create`. Do not run init merely to inspect an existing datasource.
+## Create or edit
+
+For creation, use `datasources_init` or `supaflow datasources init` for connector-specific properties. Do not run init to inspect an existing datasource.
+
+For edits, the CLI replaces the config object. Export the full configuration with `datasources_get(output_file:...)` or `supaflow datasources get <identifier> --output <path>`. Preserve unchanged `enc:` values. Never reconstruct a partial config, display encrypted values or print the file. Resolve the local path before writing and avoid overwriting unrelated work.
+
+Have the user configure secrets locally. Review the target workspace, role and non-secret settings and obtain approval. For a self-contained file, use `datasources_create` or `datasources_edit` with the file path in `from_file`. Include the identifier for edits. For shell variables, follow the handoff below.
+
+### PEM keys, multiline JSON and shell variables
+
+Each env value must fit on one line. Quotes are literal. Never ask for secrets in chat, read the key file or send credentials through MCP. Have the user set the actual connector field to an unquoted reference, for example `privateKey=${PRIVATE_KEY}`. On rotation replace only that field's value. Base64 is only for fields that expect a file upload.
+
+The running MCP server cannot see later exports in the user's terminal. Do not run this create or edit through MCP or your own shell. Have the user verify the account and workspace and run the chosen command in the same terminal that sets the variable. This POSIX shell example limits the export to the create operation.
+
+```sh
+(
+  PRIVATE_KEY="$(cat "/path/to/key.pem")" && [ -n "$PRIVATE_KEY" ] || exit 1
+  export PRIVATE_KEY
+  supaflow --workspace "<workspace-id>" datasources create --from "<file>"
+)
+```
+
+For an edit, replace the create line with `supaflow --workspace "<workspace-id>" datasources edit "<identifier>" --from "<file>"`. After the user confirms completion, verify the saved ID and state with `datasources_get` or locate it with `datasources_list`. Never repeat an uncertain write.
+
+## Verify the result
 
 Creation saves a draft and waits for its connection test. On failure, keep the saved ID. Edit its settings or retry the saved test by ID with `datasources_test` when authorized. Wait for the result instead of creating another connection.
 
 Supaflow normally creates a pipeline project when a replication destination becomes active. For a follow-up pipeline, [look up the project again](../supaflow-code-pipelines/SKILL.md) using the saved destination ID. Do not create a project as part of datasource setup.
 
-For edits, the CLI replaces the config object. Export the existing env file with `datasources_get(output_file:...)` or `supaflow datasources get <identifier> --output <path>`, preserve unchanged encrypted values and pass its path to `datasources_edit` as `from_file`. Do not reconstruct a partial config or print the file. File writes need an explicitly resolved local path and must not overwrite unrelated work. Exported encrypted envelopes are still excluded from conversation output.
+Disabled connections save edits without testing. For other connections a failed test leaves the saved settings unchanged.
+
+## Catalog and lifecycle
 
 Read existing discovery with `datasources_catalog`. Export with `output_file` or CLI `--output` to receive file metadata and counts. Objects live in the file as an array with `fully_qualified_name`, `selected` and `fields`. Do not apply hosted catalog pagination. For diagnostics, report safe names, connector types, states and redacted errors.
 

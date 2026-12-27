@@ -17,7 +17,7 @@ function versionAtLeast(value, minimum) {
   return true
 }
 
-export function checkSetup({ run = invoke, agent = false } = {}) {
+export function checkSetup({ run = invoke, agent = false, semantic = false } = {}) {
   const issues = []
   const check = (command, args) => {
     try { return run(command, args) } catch { return { status: null } }
@@ -42,21 +42,34 @@ export function checkSetup({ run = invoke, agent = false } = {}) {
       if (!workspaceSelected) issues.push('WORKSPACE_SELECTION_REQUIRED')
     } catch { issues.push('AUTH_STATUS_UNAVAILABLE') }
   }
+  let semanticCliReady = null
+  if (semantic && nodeReady && cliReady) {
+    // Older builds can return generic help with exit code 0 for unknown commands.
+    const supports = (args, option) => {
+      const help = check('supaflow', [...args, '--help'])
+      return help.status === 0 && typeof help.stdout === 'string' &&
+        help.stdout.startsWith(`Usage: supaflow ${args.join(' ')} `) && option.test(help.stdout)
+    }
+    semanticCliReady = supports(['models', 'prepare-draft'], /^\s*--decisions\s/m) &&
+      supports(['metric', 'query'], /^\s*--revision\s/m)
+    if (!semanticCliReady) issues.push('SEMANTIC_CLI_UNAVAILABLE_OR_UNSUPPORTED')
+  }
   let dockerReady = null
   if (agent) {
     const docker = check('docker', ['version', '--format', '{{.Server.Version}}'])
     dockerReady = docker.status === 0 && !!docker.stdout?.trim()
     if (!dockerReady) issues.push('DOCKER_DAEMON_UNAVAILABLE')
   }
-  return { ready: issues.length === 0, nodeReady, cliReady, credentialsConfigured, workspaceSelected, dockerReady, issues }
+  return { ready: issues.length === 0, nodeReady, cliReady, credentialsConfigured, workspaceSelected, semanticCliReady, dockerReady, issues }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  if (process.argv.slice(2).some(arg => arg !== '--agent')) {
-    console.error('Usage: node check-setup.mjs [--agent]')
+  const args = process.argv.slice(2)
+  if (args.some(arg => arg !== '--agent' && arg !== '--semantic')) {
+    console.error('Usage: node check-setup.mjs [--agent] [--semantic]')
     process.exitCode = 2
   } else {
-    const result = checkSetup({ agent: process.argv.includes('--agent') })
+    const result = checkSetup({ agent: args.includes('--agent'), semantic: args.includes('--semantic') })
     process.stdout.write(`${JSON.stringify(result)}\n`)
     process.exitCode = result.ready ? 0 : 1
   }

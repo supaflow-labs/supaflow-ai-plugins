@@ -316,10 +316,10 @@ Orchard Demo Industries. Expect three validation jobs and two governed queries.
 If only the key was submitted before the server returned, the runner waits
 for it to pass and confirms a fresh plan for just the unsubmitted metric.
 The archive check requires a pinned query rejection without creating a job.
-A manual save must refuse undo. Positive undo requires generated decisions
-and is covered by `semantic_review_fixture.sql` in the platform 247 rollback
-suite and by the app `modelAuthoring` tests. The runner leaves generation
-and catalog refresh untouched.
+The initial manual save must refuse undo. A review batch or a relationship
+removal can be eligible for undo. Verify `can_undo` and preview the exact
+revision first. The app tests cover generated offers, deferred decisions and
+reopened breakdowns. The runner leaves generation and catalog refresh untouched.
 
 The runner discards a temporary shared draft, archives, restores and checks
 the publication identity before archiving again. On failure, inspect the
@@ -334,7 +334,9 @@ For a restricted member editor, run the hosted OAuth or Inspector runner
 Add `SUPAFLOW_METRICS_MEMBER=true` when published metrics are granted too.
 Both clients check the exact restricted tool list and workspace discovery.
 Editor runs also require all seven editor tools and scoped Catalog guidance.
-Use the metrics flag alone for a metrics-only member.
+Use the metrics flag alone for a metrics-only member. Verify that the single
+scoped skill covers exactly the available tools, including `query_results` for
+the member's own metric job and confirmation before cancellation.
 
 Inspector rejects unlisted tools locally. To verify server enforcement, also
 run the direct OAuth client with the same grants. It sends probes for
