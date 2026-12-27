@@ -32,7 +32,9 @@ Open a fresh **local Codex session** after installation. The client must be able
 
 Ask: “Check my local Supaflow CLI, selected workspace, and Docker readiness. Explain what is needed to deploy a private agent; ask before making changes.”
 
-The entry skill reads the setup gate before operations. There is no SessionStart hook, automatic dependency installation, login, workspace switch, Docker start, or permission preapproval. The optional read-only setup helper is `node scripts/check-setup.mjs` from this package directory; add `--agent` to check Docker client/daemon availability. It does not validate stored credentials remotely or establish agent-operation permissions.
+The entry skill reads the setup gate before operations. There is no SessionStart hook, automatic dependency installation, login, workspace switch, Docker start, or permission preapproval. Run `node scripts/check-setup.mjs` from this package directory for an optional offline check. Add `--agent` to check Docker client and daemon availability.
+
+For semantic models and published metrics, add `--semantic`. The general CLI minimum alone does not guarantee support. This checks the installed CLI's help for draft decisions and revision-pinned metric queries without submitting a job. Verify the requested tool in the current MCP session separately. The setup helper cannot verify remote access or permissions.
 
 Local CLI authentication and selected-workspace state are independent of the hosted plugin's OAuth connection. Verify both when switching editions. Missing local tools do not authorize falling back to a hosted tool with the same operation name.
 

@@ -44,7 +44,39 @@ test('ready CLI setup uses read-only checks and does not require Docker', () => 
   const result = checkSetup({ run: fake.run })
   assert.equal(result.ready, true)
   assert.equal(result.dockerReady, null)
+  assert.equal(result.semanticCliReady, null)
   assert.deepEqual(fake.calls, ['node --version', 'supaflow --version', 'supaflow auth status --json'])
+})
+
+test('semantic CLI support depends on command-specific help even at the same version', () => {
+  const version = { status: 0, stdout: '0.14.0\n' }
+  const draft = 'supaflow models prepare-draft --help'
+  const query = 'supaflow metric query --help'
+  const supported = {
+    'supaflow --version': version,
+    [draft]: { status: 0, stdout: 'Usage: supaflow models prepare-draft [options]\n  --decisions <value>  JSON array\n' },
+    [query]: { status: 0, stdout: 'Usage: supaflow metric query [options]\n  --revision <value>  revision\n' },
+  }
+  const fake = fixture(supported)
+  const result = checkSetup({ run: fake.run, semantic: true })
+  assert.equal(result.semanticCliReady, true)
+  assert.equal(result.ready, true)
+  assert.deepEqual(fake.calls, ['node --version', 'supaflow --version', 'supaflow auth status --json', draft, query])
+
+  for (const overrides of [
+    { [draft]: { status: 0, stdout: 'Usage: supaflow [options] [command]\n' } },
+    { [draft]: { status: 0, stdout: 'Usage: supaflow models prepare-draft [options]\n  --changes <value>\n' } },
+    { [query]: { status: 0, stdout: 'Usage: supaflow metric query [options]\n  --revision-id <value>\n' } },
+    { [query]: { ...supported[query], status: 1, stderr: 'fixture-sensitive-marker' } },
+  ]) {
+    const old = fixture({ ...supported, ...overrides })
+    const unsupported = checkSetup({ run: old.run, semantic: true })
+    assert.equal(unsupported.ready, false)
+    assert.equal(unsupported.semanticCliReady, false)
+    assert.deepEqual(unsupported.issues, ['SEMANTIC_CLI_UNAVAILABLE_OR_UNSUPPORTED'])
+    assert.ok(!JSON.stringify(unsupported).includes('fixture-sensitive-marker'))
+    assert.equal(checkSetup({ run: old.run }).ready, true)
+  }
 })
 
 test('agent readiness checks the existing daemon but never starts it', () => {

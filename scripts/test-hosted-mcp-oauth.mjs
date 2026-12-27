@@ -428,15 +428,52 @@ export function checkToolScopes(tool, clientType) {
   }
 }
 
+const sameNames = (values, names) => Array.isArray(values) &&
+  isDeepStrictEqual([...values].sort(), [...names].sort());
+
+// Prepare and save must both support the same reviewed proposal. In particular,
+// defaulting add_dimensions to [] would turn a deferred choice into a decision.
+function hasDraftSchema({ changes, decisions, reviewed_catalog_ids: catalogs } = {}) {
+  const batch = schema => schema?.type === 'array' && schema.maxItems === 200 &&
+    isDeepStrictEqual(schema.default, []) && schema.items?.type === 'object';
+  const item = decisions?.items;
+  const { path, decision, options } = item?.properties ?? {};
+  const field = { type: 'string', minLength: 1, maxLength: 255 };
+  const fields = { type: 'array', items: field };
+  return batch(changes) && batch(decisions) &&
+    catalogs?.type === 'array' && catalogs.items?.type === 'string' && catalogs.items.format === 'uuid' &&
+    item.additionalProperties === false && sameNames(item.required, ['path','decision']) &&
+    path?.type === 'array' && path.items?.anyOf?.some(variant => variant.type === 'string') &&
+    path.items.anyOf.some(variant => variant.type === 'array' && variant.items?.type === 'string') &&
+    decision?.type === 'string' && sameNames(decision.enum, ['accepted','declined','pending']) &&
+    options?.type === 'object' && options.additionalProperties === false &&
+    !options.required?.length && options.default === undefined &&
+    isDeepStrictEqual(options.properties, {
+      confirmed: { type: 'boolean' },
+      name: field,
+      description: { type: 'string', maxLength: 2000 },
+      exclude: fields,
+      add_dimensions: fields,
+    });
+}
+
+async function readHostedContract() {
+  return JSON.parse(await readFile(new URL('../contracts/hosted-tools.json', import.meta.url), 'utf8'));
+}
+
+function restrictedTools(contract, member, editor) {
+  if (!editor) return contract.memberTools;
+  const names = new Set(['workspaces_list','datasources_list','datasources_catalog', ...(member ? contract.memberTools : [])]);
+  const expected = contract.tools.filter(name => names.has(name));
+  expected.splice(1, 0, ...contract.authoringTools.filter(name => !['models_validate','models_publish'].includes(name)));
+  return expected;
+}
+
 export function checkCatalog(tools, contract, clientType, destructiveTools, member = false, editor = false) {
+  if (editor || member) contract = { ...contract, tools: restrictedTools(contract, member, editor) };
   if (editor) {
-    const names = new Set(['workspaces_list','datasources_list','datasources_catalog', ...(member ? contract.memberTools : [])]);
-    const expected = contract.tools.filter(name => names.has(name));
-    expected.splice(1,0,...contract.authoringTools.filter(name=>!['models_validate','models_publish'].includes(name)));
-    contract = { ...contract, tools: expected };
     destructiveTools = ['models_save_draft','models_archive','models_revert_draft', ...(member ? ['jobs_cancel'] : [])];
   } else if (member) {
-    contract = { ...contract, tools: contract.memberTools };
     destructiveTools = ['jobs_cancel'];
   } else {
     const offered = new Set(tools?.map(t => t.name));
@@ -472,11 +509,15 @@ export function checkCatalog(tools, contract, clientType, destructiveTools, memb
       if (name === 'models_save_draft') required.push('confirm','approval');
       if (name === 'models_revert_draft') required.push('action');
       const properties = inputSchema?.properties;
-      if (!isDeepStrictEqual(required.sort(), [...(inputSchema?.required ?? [])].sort()) ||
+      if (!sameNames(inputSchema?.required, required) ||
+          (name === 'models_get' && (properties?.section?.type !== 'string' ||
+            !sameNames(properties.section.enum, ['datasets','relationships','metrics','review']))) ||
           (name === 'models_validate' && properties?.mode?.default !== 'missing') ||
-          (['models_save_draft','models_prepare_draft'].includes(name) &&
-            ['changes','decisions'].some(field=>!isDeepStrictEqual(properties?.[field]?.default, []))) ||
-          (name === 'models_save_draft' && annotations.destructiveHint !== true))
+          (['models_save_draft','models_prepare_draft'].includes(name) && !hasDraftSchema(properties)) ||
+          (name === 'models_save_draft' && (annotations?.destructiveHint !== true ||
+            properties.confirm?.type !== 'boolean' || properties.confirm.const !== true ||
+            properties.approval?.type !== 'string' || properties.approval.minLength !== 64 ||
+            properties.approval.maxLength !== 64)))
         throw Error('Unexpected model tool schema or annotations for ' + name);
     }
     if (!name.startsWith('dbt_')) continue;
@@ -530,17 +571,22 @@ function workspaceIndex(rows) {
 
 export const EDITOR_SKILL_URI = 'skill://using-supaflow/SKILL.md';
 
-export async function checkMemberAccess(client, { editor = false, member = false } = {}) {
-  if (editor) {
+export async function checkMemberAccess(client, { editor = false, member = false, contract } = {}) {
+  if (editor || member) {
     const { skills, nextCursor } = await client.rpc('skills/list', {});
     if (nextCursor != null || skills?.length !== 1 || skills[0]?.uri !== EDITOR_SKILL_URI) {
-      throw Error('Missing scoped editor skill');
+      throw Error('Missing scoped member skill');
     }
     const { contents } = await client.rpc('resources/read', { uri: EDITOR_SKILL_URI });
     const text = contents?.[0]?.text;
     if (contents?.length !== 1 || contents[0]?.uri !== EDITOR_SKILL_URI || typeof text !== 'string' ||
-        !text.includes('models_prepare_draft') || /query_execute|models_publish|models_validate|jobs_status/.test(text) ||
-        text.includes('metrics_search') !== member) throw Error('Wrong editor skill capabilities');
+        (member && !/explicit confirmation/i.test(text))) throw Error('Invalid scoped member skill');
+    contract ??= await readHostedContract();
+    const expected = new Set(restrictedTools(contract, member, editor));
+    const words = new Set(text.match(/\w+/g));
+    for (const name of [...contract.tools, ...contract.authoringTools]) {
+      if (words.has(name) !== expected.has(name)) throw Error('Wrong member skill capabilities for ' + name);
+    }
   }
   const listed = await readIdentityResult(client, 'workspaces_list', ['workspaces']);
   const [workspace_id] = workspaceIndex(listed.workspaces).keys();
@@ -1543,8 +1589,7 @@ export async function runHosted(authoring) {
     client = createMcpClient(mcpUrl, oauthSession, authoring ? { requestTimeoutMs: 90000 } : undefined);
   }
 
-  const contractUrl = new URL('../contracts/hosted-tools.json', import.meta.url);
-  const contract = JSON.parse(await readFile(fileURLToPath(contractUrl), 'utf8'));
+  const contract = await readHostedContract();
   let lifecycleCompleted = false;
   let expectedTools = member ? contract.memberTools : contract.tools;
   try {
@@ -1557,11 +1602,11 @@ export async function runHosted(authoring) {
     expectedTools = toolList.tools.map(t => t.name);
     console.log(`PASS tools/list count=${toolList.tools.length}`);
     if (member || editor) {
-      await checkMemberAccess(client, { editor, member });
+      await checkMemberAccess(client, { editor, member, contract });
       lifecycleCompleted = true;
       expectedTools = ['workspaces_list'];
       console.log('PASS restricted catalog and workspaces_list');
-      if (editor) console.log('PASS scoped editor skill');
+      console.log(editor ? 'PASS scoped editor skill' : 'PASS scoped metrics-only member skill');
       if (testClient === 'direct') console.log('PASS direct server denials for jobs_get and query_execute');
       else console.log('SKIP direct server denials (Inspector rejects unlisted tools locally)');
       return;

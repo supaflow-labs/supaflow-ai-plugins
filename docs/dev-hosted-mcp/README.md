@@ -38,6 +38,21 @@ node scripts/test-hosted-mcp-oauth.mjs
 
 ## Select the provider under test
 
+Before connecting, compare the registered DEV Clerk client ID, callback, scopes
+and organization access with the client you are actually testing. The callback
+belongs to the OAuth client. The protected resource is the server's `/mcp` URL.
+Use the existing registration when it matches. Check with the owner before
+changing a registration or restarting a shared app.
+
+Check `GET /.well-known/oauth-protected-resource/mcp` on localhost first.
+Expect HTTP 200 with the intended resource and DEV authorization server,
+then HTTP 401 with a challenge on an unauthenticated MCP initialize request.
+Repeat on the configured HTTPS host for a remote client. If only HTTPS fails
+with 404, check for a stale URL, offline tunnel (`ERR_NGROK_3200`) or path
+restriction before debugging OAuth. A working stdio server does not exercise
+HTTP or Clerk. Compare the client's visible tools with an authenticated
+`tools/list` for equivalent grants. A client can retain an older inventory.
+
 In the DEV organization, open **Settings → API Access** and verify the intended
 OAuth application is enabled. The local E2E registration exercises the
 **Claude** policy. OAuth consent can succeed even when organization policy
@@ -51,7 +66,12 @@ client. A ChatGPT test uses ChatGPT's own callback and client binding.
 
 For an authorized live run, follow the [restricted ngrok setup](../../vendors/snowflake/cortex-code/DEV-TESTING.md)
 for the tunnel command and its route allowlist. Forward to port 3000 with request
-inspection and logging disabled. Keep the DEV Clerk issuer.
+inspection and logging disabled. For an isolated DEV app, forward only to its
+loopback port and scope the overrides below to that process. Keep the DEV Clerk
+issuer. Use the same hostname for Next.js and the tunnel upstream. For example,
+pair `next dev --webpack -H localhost -p 3002` with `http://localhost:3002`.
+If discovery times out with a proxy error, check that the app is listening on
+the address that localhost resolves to before opening the tunnel.
 Set `MCP_OAUTH_RESOURCE` to the public tunnel URL plus
 `/mcp` and use that same URL for the ChatGPT connection. Verify the discovery
 document names that resource, unauthenticated MCP returns 401, and an unrelated

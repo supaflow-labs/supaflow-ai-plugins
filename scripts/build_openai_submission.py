@@ -34,6 +34,7 @@ HOSTED_FIELDS = {
     "copy_from_identifier", "cron_schedule", "datasource_id", "error_message", "execution_id",
     "expires_in_seconds", "fully_qualified_name", "fully_qualified_source_object_name", "has_more",
     "ingestion_status", "init_job_id", "job_id", "loading_status", "maintenance_active",
+    "metric_offers", "metric_scope_losses", "reopened_dimensions",
     "object_count_returned", "object_count_total", "object_details", "object_preview_truncated",
     "objects_preview", "organization_id", "organization_name", "pipeline_id", "plan_id", "refresh_job_id",
     "results_available", "retry_after_ms", "schedule_id", "selection_required", "staging_status",

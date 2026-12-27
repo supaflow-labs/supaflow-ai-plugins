@@ -25,14 +25,16 @@ available over HTTPS or substitute for user confirmation.
 
 ### Hosted MCP
 
-`supaflow-app` serves **15 skills** at `https://app.supa-flow.io/mcp`. The
-[hosted tool contract](../contracts/hosted-tools.json) lists 83 tools. Pass the
-resolved `workspace_id` on each workspace-scoped call.
+`supaflow-app` serves up to **15 skills** at `https://app.supa-flow.io/mcp`. The
+[hosted tool contract](../contracts/hosted-tools.json) lists 83 base tools and
+9 additional model authoring tools. Access depends on the account and workspace.
+Restricted members get only the applicable sections of `using-supaflow`.
+Pass the resolved `workspace_id` on each workspace-scoped call.
 
 | Workflow | Edit these folders under `plugins/supaflow/skills/` |
 | --- | --- |
 | Access and first use | `setup` |
-| Routing, workspace selection, dbt and Git | `using-supaflow`, including `safety.md` and `response-contracts.md` |
+| Routing, workspace selection, metrics, Catalog models, lineage, dbt and Git | `using-supaflow`, including `safety.md` and `response-contracts.md` |
 | Connections | `supaflow-datasources`, `create-datasource`, `edit-datasource` |
 | Pipelines and projects | `supaflow-pipelines`, `create-pipeline`, `edit-pipeline`, `delete-pipeline`, `sync-pipeline` |
 | Jobs | `supaflow-jobs`, `check-job`, `explain-job-failure` |
@@ -45,8 +47,9 @@ lifecycle, Docker, filesystem or connector build requests to the hosted endpoint
 
 ### Local MCP
 
-`supaflow-cli` serves **7 skills** and 97 tools over stdio. It uses the CLI's
-login and selected workspace. Edit `using-supaflow-code` for routing and dbt,
+`supaflow-cli` serves up to **7 skills** over stdio, with 97 base tools and
+9 additional model authoring tools. It uses the CLI's login and selected workspace.
+Edit `using-supaflow-code` for routing, metrics, Catalog models, lineage and dbt,
 its `setup.md` for local access checks, and `supaflow-code-datasources`,
 `supaflow-code-pipelines`, `supaflow-code-jobs` or `supaflow-code-schedules`
 for the relevant operation. The other two skills are `build-supaflow-connector`
@@ -118,6 +121,18 @@ Before changing the tracked Claude branch, even for a Code-only change, check
 for an open appeal. [Anthropic tracks Git revisions](https://claude.com/docs/plugins/submit)
 and a new version can supersede an appeal. A [server skill scan](https://claude.com/docs/connectors/building/skills)
 can also delay or block a changed skill after deployment. These are separate reviews.
+
+**While an appeal is open**, leave the entire `supaflow-claude-plugin`
+repository unchanged, including both packages, their versions and the
+marketplace manifest. Maintain workflows here and regenerate the affected
+MCP catalogs. Defer any change that requires a paired Claude update.
+
+**After the appeal**, plan a separate migration of Claude Code
+(`supaflow-code`) to one small workflow skill backed by the local CLI's
+MCP catalog. Before removing bundled skills, verify discovery on the
+minimum supported CLI and preserve the setup hook, task shortcuts and
+exact `YES` confirmation for pipeline deletion. Test the fallback with MCP
+skills unavailable. The hosted package already uses a single workflow skill.
 
 ## Regenerate and verify
 

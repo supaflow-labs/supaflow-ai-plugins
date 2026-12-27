@@ -35,6 +35,36 @@ class McpSkillsTests(unittest.TestCase):
         self.assertIn("identity details are unavailable", setup)
         self.assertIn("Never use this fallback after an identity error", setup)
 
+    def test_multiline_datasource_handoff_is_local_only(self):
+        guide = self.local["supaflow-code-datasources/SKILL.md"]
+        self.assertIn("privateKey=${PRIVATE_KEY}", guide)
+        self.assertIn("export PRIVATE_KEY", guide)
+        self.assertRegex(guide, r"(?i)never (?:ask for|read).*key file")
+        self.assertRegex(guide, r"(?i)same terminal")
+        self.assertRegex(guide, r"(?i)do not run .*MCP.*shell")
+        self.assertIn("datasources create --from", guide)
+        self.assertIn("datasources edit", guide)
+        self.assertRegex(guide, r"(?i)after .*confirm.*`datasources_get`")
+        self.assertNotIn("export PRIVATE_KEY", "\n".join(self.hosted.values()))
+
+    def test_generated_review_survives_export_and_scoped_editor_extraction(self):
+        sections = []
+        for files, entry in [(self.hosted, "using-supaflow"), (self.local, "using-supaflow-code")]:
+            text = files[entry + "/SKILL.md"]
+            section = text.split("## Edit a Catalog model\n", 1)[1].split("\n## ", 1)[0]
+            sections.append(section)
+            # Restricted editors receive this section without the other guides.
+            self.assertRegex(section, r'models_get\(section="review"\).*metric_offers')
+            self.assertRegex(section, r"options\.confirmed.*after.*answers")
+            self.assertRegex(section, r"add_dimensions.*entire.*reviewed")
+            self.assertRegex(section, r"defer.*omit the whole decision")
+            self.assertRegex(section, r"200 changes.*200 decisions.*fresh preview")
+            for field in ["metric_scope_losses", "reopened_dimensions"]:
+                self.assertIn(field, section)
+            self.assertIn("Impact Analysis", text)
+            self.assertNotIn("dbt_lineage", section)
+        self.assertEqual(*sections)
+
     def test_cancel_uses_the_status_available_for_each_job(self):
         for files, entry, jobs in [(self.hosted, "using-supaflow", "supaflow-jobs"),
                                    (self.local, "using-supaflow-code", "supaflow-code-jobs")]:
