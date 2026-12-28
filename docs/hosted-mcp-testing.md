@@ -5,7 +5,11 @@ list is `contracts/hosted-tools.json`. Select the dbt fixture workflow below to 
 Inspector and the direct OAuth runner share `scripts/test-hosted-mcp-oauth.mjs`,
 including catalog reset recovery, job polling, cancellation, and cleanup.
 
-For the direct runner against localhost, use the [DEV client and callback](dev-hosted-mcp/README.md).
+For local runs, use the [existing DEV clients and callbacks](dev-hosted-mcp/README.md).
+Inspector and the direct runner connect to `http://localhost:3000/mcp`.
+The [private ChatGPT DEV connector](dev-hosted-mcp/README.md#reach-a-local-dev-build-from-chatgpt)
+uses a restricted HTTPS tunnel to the same app. Keep the localhost resource
+configured while testing both.
 
 For Inspector runs and the offline tests, activate a Python virtual environment
 with PyYAML installed. The Node runner uses `python3` from your `PATH` to build
@@ -37,7 +41,7 @@ Alternatively, point `SUPAFLOW_INSPECTOR_BIN` at an existing installation's
 `mcp-inspector` executable. This is an executable path, not a shell command.
 The harness does not install or upgrade Inspector automatically.
 
-Provision a Clerk public PKCE OAuth client with the registered loopback callback
+Verify the existing Clerk public PKCE OAuth client has the loopback callback
 `http://127.0.0.1:6276/oauth/callback` and the scopes `email`, `profile`,
 `offline_access`, `user:org:read`, `supaflow:read`, and `supaflow:write`. The target
 app must have `CLERK_MCP_INSPECTOR_OAUTH_CLIENT_ID` set to that exact client ID and
@@ -55,7 +59,7 @@ export SUPAFLOW_MCP_URL='http://localhost:3000/mcp'
 export SUPAFLOW_OAUTH_CLIENT_ID='<public-inspector-client-id>'
 export MCP_STORAGE_DIR="$HOME/.mcp-inspector-supaflow-review"
 export MCP_AUTO_OPEN_ENABLED=false
-mcp-inspector --cli \
+"${SUPAFLOW_INSPECTOR_BIN:-mcp-inspector}" --cli \
   --server-url "$SUPAFLOW_MCP_URL" --transport http \
   --client-id "$SUPAFLOW_OAUTH_CLIENT_ID" \
   --callback-url http://127.0.0.1:6276/oauth/callback \
@@ -65,7 +69,8 @@ mcp-inspector --cli \
 Open Inspector's printed authorization URL in the Codex in-app browser, verify
 the reviewer account and target organization, and authorize. Keep the CLI alive
 until the callback completes. For an explicitly authorized production run, set
-`SUPAFLOW_MCP_URL=https://app.supa-flow.io/mcp` before authentication and testing.
+`SUPAFLOW_MCP_URL=https://app.supa-flow.io/mcp`, select the corresponding public
+client ID and use a separate production `MCP_STORAGE_DIR` before authentication and testing.
 A session for a different endpoint/account is not interchangeable.
 
 Inspector owns token exchange, refresh, and storage. Use its default OS keychain

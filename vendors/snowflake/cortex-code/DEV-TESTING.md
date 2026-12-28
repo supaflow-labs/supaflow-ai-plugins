@@ -1,40 +1,50 @@
 # Test Cortex Code against the local development app
 
-Use a dedicated public Clerk client in the application's development instance,
+Verify the existing dedicated public Clerk client in the development instance,
 with PKCE and consent required, the scopes in `mcp.json`, and the exact callback
-`http://localhost:8585/callback`. Registration is separate from enabling access
-for the selected Supaflow account. Keep production client IDs and manifests
-unchanged.
+`http://localhost:8585/callback`. Check that the app's
+`CLERK_CORTEX_CODE_OAUTH_CLIENT_ID` matches and the selected Supaflow
+account permits Cortex Code. If a prerequisite is missing, check with the
+owner before changing registrations, settings or access.
 
-Expose the existing local app through an HTTPS tunnel. Restrict the tunnel to
+## Restricted ngrok tunnel
+
+Use the existing DEV app on port 3000. The [DEV hosted MCP guide](../../../docs/dev-hosted-mcp/README.md)
+covers provider-specific bindings and identity verification. Keep
+`MCP_OAUTH_RESOURCE=http://localhost:3000/mcp` for Inspector and
+`MCP_DEV_TUNNEL_RESOURCE=https://<TUNNEL_HOST>/mcp` for remote clients in the
+app's ignored local development settings. Use the fixed hostname configured
+in the client. Keep the DEV Clerk issuer and the shared app running.
+
+Check localhost discovery before starting a tunnel. Only start one with
+approval. Restrict it to
 `/mcp`, `/.well-known/oauth-protected-resource/mcp`,
 `/.well-known/oauth-protected-resource`, and
 `/.well-known/oauth-authorization-server`. Disable request inspection and body
-logging. A suitable ngrok Traffic Policy is:
+logging. Save this ngrok Traffic Policy outside the repository.
 
 ```json
 {"on_http_request":[{"expressions":["!(req.url.path in ['/mcp', '/.well-known/oauth-protected-resource/mcp', '/.well-known/oauth-protected-resource', '/.well-known/oauth-authorization-server'])"],"actions":[{"type":"custom-response","config":{"status_code":404,"content":"Not found"}}]}]}
 ```
 
 ```sh
-ngrok http 3000 --inspect=false --log=false --traffic-policy-file /path/to/policy.json
+ngrok http http://localhost:3000 --url='https://<TUNNEL_HOST>' \
+  --inspect=false --log=false --traffic-policy-file /path/to/policy.json
 ```
 
 See [ngrok Traffic Policy](https://ngrok.com/gateway) for expression and response
-syntax. Do not expose the entire development dashboard through the tunnel.
+syntax. Keep the original `Host` and `X-Forwarded-Proto: https` on the tunnel.
+Do not rewrite the host to localhost. Before authorizing, verify discovery
+advertises each origin's own MCP URL with the same DEV Clerk issuer. Expect
+401 on unauthenticated MCP requests with a challenge pointing to the
+corresponding discovery URL, and 404 for unrelated paths through ngrok.
+After testing, stop only the tunnel this task started. Leave the persistent
+DEV configuration, client registrations and grants in place.
 
-In the app's ignored local development environment configuration, set
-`CLERK_CORTEX_CODE_OAUTH_CLIENT_ID` to the new public client ID and
-`MCP_OAUTH_RESOURCE` to the exact HTTPS tunnel URL plus `/mcp`. Preserve unrelated
-configuration. If client admission uses an allowlist, add the same ID there.
-Verify the running app picked up the settings; its owner manages any necessary
-restart. Do not change the Clerk issuer to the tunnel URL. Clerk still handles
-sign-in, consent and both token grants.
+## Test the Cortex Code package
 
-Before authorizing, verify protected-resource metadata advertises exactly the
-tunnel MCP URL and the intended development Clerk issuer. Unauthenticated MCP
-must return 401 with resource metadata; unrelated routes must return 404.
-Apply migration 222 to DEV using the platform deployer after authorization.
+Verify DEV already has migration 222. A missing migration requires separate
+deployment authorization.
 
 Build a separate development package:
 
@@ -55,16 +65,10 @@ public repository, or marketplace submission is needed for this test.
 Use `/mcp` to authenticate the development server. During Codex automation,
 intercept the task process's browser-open command and open the authorization URL
 in the in-app browser. Do not record tokens, auth codes, or raw callback URLs.
-Have the selected account owner enable API access and Snowflake Cortex Code,
-then review consent. Test authentication, tool discovery and workspace listing
+Review consent. Test authentication, tool discovery and workspace listing
 before selecting disposable fixtures for writes. Keep read-only testing distinct
 from full lifecycle/refresh coverage; an authenticated connection alone does not
 prove all workflows.
-
-Stop the task-owned tunnel after testing unless the user wants it retained.
-Restore the previous local resource override when retiring the tunnel. Retain
-or revoke the dedicated DEV client and account grant according to the user's
-testing plan. Never remove another task's tunnel or OAuth registration.
 
 ## Native App setup skill
 
