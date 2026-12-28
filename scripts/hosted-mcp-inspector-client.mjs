@@ -129,6 +129,10 @@ export function createInspectorClient(mcpUrl, {
       // Retain only schema locations/rules, never arbitrary payloads or messages.
       schemaWarnings = (envelope.schemaFindings || []).flatMap(({ toolName, findings }) =>
         findings.map(({ rule, severity, schema, path }) => ({ tool: toolName, rule, severity, schema, path })));
+      // Inspector --strict still exits zero on these two client-facing warnings.
+      const invalid = schemaWarnings.find(({ rule, schema }) =>
+        schema === 'inputSchema' && (rule === 'untyped-schema' || rule === 'type-union'));
+      if (invalid) throw new Error(`Inspector rejected ${invalid.rule} in ${invalid.tool} input at ${invalid.path}`);
     }
     const result = envelope.result ?? envelope;
     // Inspector exits 5 for a typed tool error while still returning its result.

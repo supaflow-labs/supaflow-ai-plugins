@@ -91,12 +91,28 @@ test('rejects CLI errors, nonzero exits and malformed success results', async ()
   }
 });
 
+test('Inspector stops before calls on unconstrained or incompatible input schemas', async () => {
+  for (const rule of ['untyped-schema', 'type-union']) {
+    const client = createInspectorClient('https://app.test/mcp', { ...options,
+      execute: async () => ({stdout: JSON.stringify({
+        result: {tools:[{name:'pipelines_create'}]},
+        schemaFindings:[{toolName:'pipelines_create', findings:[
+          {rule, severity:'warning', schema:'inputSchema', path:'properties.config', issue:'private text'},
+        ]}],
+      })}),
+    });
+    await assert.rejects(client.rpc('tools/list'), error =>
+      error.message.includes(rule) && !error.message.includes('private'));
+    assert.equal(client.invoked.size, 0);
+  }
+});
+
 test('reports missing tools and lifecycle failure without persisting raw data', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'inspector-report-test-'));
   try {
     const client = createInspectorClient('https://app.test/mcp', {...options,
       execute:async (_binary,args) => ({stdout:JSON.stringify(args.includes('tools/list') ? {
-        tools:[{name:'auth_status'}], schemaFindings:[{toolName:'auth_status',findings:[{rule:'untyped-schema',severity:'warning',schema:'inputSchema',path:'properties.config',issue:'private text'}]}],
+        tools:[{name:'auth_status'}], schemaFindings:[{toolName:'auth_status',findings:[{rule:'untyped-schema',severity:'warning',schema:'outputSchema',path:'properties.config',issue:'private text'}]}],
       } : {result})}),
     });
     assert.equal((await client.rpc('tools/list')).tools.length,1);
@@ -680,12 +696,29 @@ function authoringFixture() {
     if (name !== 'models_list') required.push('model','datasource');
     if (name === 'models_save_draft') required.push('approval','confirm');
     if (name === 'models_revert_draft') required.push('action');
-    if (name === 'models_validate') properties.mode = {default:'missing'};
-    if (name === 'models_get') properties.section = { type: 'string', enum: ['datasets','relationships','metrics','review'] };
+    if (name === 'models_validate') properties.mode = {type:'string', default:'missing'};
+    if (name === 'models_get') {
+      properties.section = { type: 'string', enum: ['datasets','relationships','metrics','review'] };
+      properties.names = { type: 'array', items: { type: 'string', minLength: 1, maxLength: 255 } };
+      properties.page = { type: 'integer', exclusiveMinimum: 0, maximum: 1000000 };
+    }
     if (['models_prepare_draft','models_save_draft'].includes(name)) {
       const field = { type: 'string', minLength: 1, maxLength: 255 };
       const batch = items => ({ type: 'array', items, default: [], maxItems: 200 });
-      properties.changes = batch({ type: 'object' });
+      const sections = ['datasets','relationships','metrics'];
+      const change = (section, action) => ({
+        type:'object', additionalProperties:false, required:['section','name', ...Object.keys(action)],
+        properties:{ section, name:field, ...action },
+      });
+      const update = (section, properties) => change({type:'string', const:section}, {
+        patch:{ type:'object', additionalProperties:false, properties },
+      });
+      properties.changes = batch({anyOf:[
+        change({type:'string', enum:sections}, {remove:{type:'boolean', const:true}}),
+        update('datasets', {fields:{type:'array', items:{type:'object'}}}),
+        update('relationships', {from_columns:{type:'array', items:field}}),
+        update('metrics', {description:{anyOf:[{type:'string'}, {type:'null'}]}}),
+      ]});
       properties.decisions = batch({
         type: 'object', additionalProperties: false, required: ['path', 'decision'],
         properties: {
@@ -753,12 +786,31 @@ test('Inspector rejects missing review discovery and incomplete draft decisions 
   };
   rejects('models_get', p => delete p.section);
   rejects('models_get', p => p.section.enum.pop());
+  for (const field of ['names', 'page']) {
+    rejects('models_get', p => delete p[field]);
+    rejects('models_get', p => p[field].type = 'string');
+    rejects('models_get', p => p[field].default = field === 'names' ? [] : 1);
+    const required = structuredClone(editor);
+    required.find(t => t.name === 'models_get').inputSchema.required.push(field);
+    assert.throws(() => verify(required), /schema.*models_get/);
+  }
+  rejects('models_get', p => p.names.items.type = 'number');
+  rejects('models_get', p => p.names.items.minLength--);
+  rejects('models_get', p => p.names.items.maxLength--);
+  rejects('models_get', p => p.page.exclusiveMinimum--);
+  rejects('models_get', p => p.page.maximum = 1);
   for (const name of ['models_prepare_draft','models_save_draft']) {
     for (const field of ['changes', 'decisions']) {
       rejects(name, p => p[field].maxItems--);
       rejects(name, p => delete p[field].default);
     }
     rejects(name, p => delete p.reviewed_catalog_ids);
+    rejects(name, p => p.changes.items = {type:'object'});
+    rejects(name, p => p.changes.items.anyOf.pop());
+    rejects(name, p => p.changes.items.anyOf[0].properties.remove.const = false);
+    rejects(name, p => p.changes.items.anyOf[1].properties.patch = {});
+    rejects(name, p => p.changes.items.anyOf[2].properties.patch.additionalProperties = true);
+    rejects(name, p => p.changes.items.anyOf[3].properties.patch.properties.description.anyOf[0].type = 'number');
     rejects(name, p => p.decisions.items.required.push('options'));
     rejects(name, p => p.decisions.items.properties.path.items.anyOf.shift());
     rejects(name, p => p.decisions.items.properties.decision.enum.pop());

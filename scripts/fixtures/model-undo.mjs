@@ -22,7 +22,8 @@ export function checkUndoPreview(current, preview, baseline = current) {
     d.source.schema === path[1] && d.source.table === path[2]);
   assert.ok(dataset?.fields.some(field => field.name === path[3]));
   assert.deepEqual(current.decisions.map(d => [d.path, d.decision]), [[path, 'declined']]);
-  assert.deepEqual(current.decisions, baseline.decisions);
+  // The fixture can supply the baseline definition without a decision log.
+  if (baseline.decisions !== undefined) assert.deepEqual(current.decisions, baseline.decisions);
   assert.equal(preview.action, 'undo');
   assert.deepEqual(preview.decisions_before, current.decisions);
   assert.deepEqual(preview.decision_changes, [{ path, before: 'declined', after: 'pending' }]);

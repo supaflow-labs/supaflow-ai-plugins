@@ -40,6 +40,24 @@ test('negative probe cannot pass on authentication, retryable or transport failu
   }) }, 'pipelines_edit', {}, () => {});
 });
 
+test('negative probe recognizes only the matching SDK policy validation error', async () => {
+  const sdkError = (name, field) =>
+    `Input validation error: Invalid arguments for tool ${name}: ${field}: Invalid option: expected one of "UUID"|"ROW_HASH"`;
+  for (const name of ['pipelines_create', 'pipelines_create_from_plan', 'pipelines_edit']) {
+    const field = name === 'pipelines_create' ? 'config' : 'config_patch';
+    const args = { [field]: { keyless_object_handling: 'uuid' } };
+    const probe = (text, extra = {}) => expectKeylessPolicyRejection({
+      callTool: async () => ({ isError: true, content: [{ type: 'text', text }], ...extra }),
+    }, name, args, () => {});
+    const message = sdkError(name, `${field}.keyless_object_handling`);
+    await probe(message);
+    await assert.rejects(probe(sdkError(name, `${field}.load_mode`)));
+    await assert.rejects(probe(sdkError('other_tool', `${field}.keyless_object_handling`)));
+    await assert.rejects(probe(message, { _meta: { 'mcp/www_authenticate': ['challenge'] } }));
+    await assert.rejects(probe(message, { structuredContent: { error: { retryable: true } } }));
+  }
+});
+
 test('policy edit rejects an automatically enqueued job', async () => {
   let reads = 0;
   const client = { callTool: async name => name === 'jobs_list'
