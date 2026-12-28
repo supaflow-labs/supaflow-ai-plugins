@@ -431,16 +431,44 @@ export function checkToolScopes(tool, clientType) {
 const sameNames = (values, names) => Array.isArray(values) &&
   isDeepStrictEqual([...values].sort(), [...names].sort());
 
+// Defaulting names to [] would hide all tables. Page is valid only on review reads.
+function hasReviewSchema({ section, names, page } = {}) {
+  return section?.type === 'string' && sameNames(section.enum, ['datasets','relationships','metrics','review']) &&
+    names?.type === 'array' && names.default === undefined && names.items?.type === 'string' &&
+    names.items.minLength === 1 && names.items.maxLength === 255 &&
+    page?.type === 'integer' && page.default === undefined && page.exclusiveMinimum === 0 && page.maximum === 1000000;
+}
+
+// A delete takes no patch. Each edit must advertise its own section's fields.
+function hasDraftChanges({ anyOf } = {}) {
+  const sections = ['datasets','relationships','metrics'];
+  if (!Array.isArray(anyOf) || anyOf.length !== sections.length + 1 ||
+      !anyOf.every(s => s.type === 'object' && s.additionalProperties === false)) return false;
+  const deletion = anyOf.find(s => s.properties?.remove?.const === true);
+  if (!sameNames(deletion?.required, ['section','name','remove']) ||
+      !sameNames(deletion.properties.section?.enum, sections)) return false;
+  return sections.every(section => {
+    const edit = anyOf.find(s => s.properties?.section?.const === section);
+    const patch = edit?.properties.patch;
+    if (!sameNames(edit?.required, ['section','name','patch']) ||
+        patch?.type !== 'object' || patch.additionalProperties !== false) return false;
+    const props = patch.properties;
+    if (section === 'datasets') return props?.fields?.type === 'array';
+    if (section === 'relationships') return props?.from_columns?.type === 'array';
+    return sameNames(props?.description?.anyOf?.map(s => s.type), ['string','null']);
+  });
+}
+
 // Prepare and save must both support the same reviewed proposal. In particular,
 // defaulting add_dimensions to [] would turn a deferred choice into a decision.
 function hasDraftSchema({ changes, decisions, reviewed_catalog_ids: catalogs } = {}) {
   const batch = schema => schema?.type === 'array' && schema.maxItems === 200 &&
-    isDeepStrictEqual(schema.default, []) && schema.items?.type === 'object';
+    isDeepStrictEqual(schema.default, []);
   const item = decisions?.items;
   const { path, decision, options } = item?.properties ?? {};
   const field = { type: 'string', minLength: 1, maxLength: 255 };
   const fields = { type: 'array', items: field };
-  return batch(changes) && batch(decisions) &&
+  return batch(changes) && hasDraftChanges(changes.items) && batch(decisions) && item?.type === 'object' &&
     catalogs?.type === 'array' && catalogs.items?.type === 'string' && catalogs.items.format === 'uuid' &&
     item.additionalProperties === false && sameNames(item.required, ['path','decision']) &&
     path?.type === 'array' && path.items?.anyOf?.some(variant => variant.type === 'string') &&
@@ -510,8 +538,7 @@ export function checkCatalog(tools, contract, clientType, destructiveTools, memb
       if (name === 'models_revert_draft') required.push('action');
       const properties = inputSchema?.properties;
       if (!sameNames(inputSchema?.required, required) ||
-          (name === 'models_get' && (properties?.section?.type !== 'string' ||
-            !sameNames(properties.section.enum, ['datasets','relationships','metrics','review']))) ||
+          (name === 'models_get' && !hasReviewSchema(properties)) ||
           (name === 'models_validate' && properties?.mode?.default !== 'missing') ||
           (['models_save_draft','models_prepare_draft'].includes(name) && !hasDraftSchema(properties)) ||
           (name === 'models_save_draft' && (annotations?.destructiveHint !== true ||
@@ -662,7 +689,11 @@ export async function expectKeylessPolicyRejection(client, toolName, args, track
   const pipeline = content(result).pipeline;
   if (pipeline?.id) trackPipeline(pipeline.id);
   const message = result?.content?.find(item => item.type === 'text')?.text;
+  // Typed configs fail in the SDK before the handler. An error about another
+  // field (such as the plan identifier) must not count as policy validation.
+  const field = toolName === 'pipelines_create' ? 'config' : 'config_patch';
   const validationResponse = message === 'keyless_object_handling must be UUID or ROW_HASH' ||
+    message === `Input validation error: Invalid arguments for tool ${toolName}: ${field}.keyless_object_handling: Invalid option: expected one of "UUID"|"ROW_HASH"` ||
     message === `Supaflow could not complete ${toolName}`;
   if (result?.isError !== true || result._meta?.['mcp/www_authenticate'] ||
       content(result).error?.retryable === true || !validationResponse) {

@@ -246,8 +246,10 @@ while the overall tool lifecycle remains `incomplete`.
 A tool error or failed CLI process does not count toward successful coverage.
 The report is `passed` only when every contract tool succeeded and the full
 lifecycle completed. Recovered failures stay visible in call history.
-Schema portability errors fail the catalog check. Warnings remain visible in
-the report without changing the JSON contract merely to silence a diagnostic.
+Schema portability errors fail the catalog check. The hosted Inspector runner
+also fails on `untyped-schema` and `type-union` warnings in tool inputs. Declare
+the accepted values and use `anyOf` for nullable alternatives. Other warnings
+remain visible in the report.
 
 For release/submission evidence, retain the sanitized report and note the tested
 app revision separately. Do not claim a new integrated runner was live-validated
