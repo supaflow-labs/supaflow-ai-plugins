@@ -17,6 +17,9 @@ test('undo restores only the declined physical column description to pending', (
   checkUndoPreview(current, preview);
   const review = { editing_revision_id: 'draft', decisions: [decision] };
   checkUndoPreview(review, preview, current);
+  checkUndoPreview(review, preview, { editing_revision_id: 'draft', definition });
+  assert.throws(() => checkUndoPreview(review, { ...preview, decisions_before: [] },
+    { editing_revision_id: 'draft', definition }));
   assert.throws(() => checkUndoPreview(review, preview));
   assert.throws(() => checkUndoPreview({ ...current, editing_revision_id: undefined },
     { ...preview, editing_revision_id: undefined }));

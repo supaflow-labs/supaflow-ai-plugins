@@ -103,9 +103,12 @@ Only offer separate `query_execute` exploration when available to an authorized 
 
 Use only offered tools. Resolve `workspaces_list`, then `datasources_list` and `datasources_catalog` without refresh. Request with_fields=true for columns. Find the model with `models_list` and inspect the relevant sections with `models_get`. Confirm grain, keys, joins and filters.
 
+Without `section`, `models_get` returns a summary with revision metadata and counts only. Always specify `section` with `names`. Use `datasets` for tables and fields, `relationships` for joins, `metrics` for formulas and `review` for proposals. If `metric_limit_total` is positive, read the review for skipped tables.
+
 Call `models_get(section="review")` on the current head without `revision_id` for `metric_offers` and review decisions. To focus on one table, pass `names` with its exact dataset alias or unique physical table name. Use the alias when multiple schemas share a table name. Relationships belong to the referencing table.
 
-- On `models_get`, only the review section accepts `page`. Keep the same filter and follow `next_page` until `null`, even if an array is empty.
+- Only the review and metrics sections of `models_get` accept `page`. Keep the same filter and follow `next_page` until `null`, even if an array is empty.
+- Only `section="review"` returns decisions. Use `section="metrics"` with `names` for exact metric names. Filtering happens before paging. Check `metrics_total` and restart if the revision changes.
 - Review paths, offers and saved decisions page independently. Match by exact path across pages, including `alternative.path`. Restart if `generation_id` or `editing_revision_id` changes.
 - Report tables in `metric_limit` as skipped for size. Never treat a skip as deletion or rejection.
 

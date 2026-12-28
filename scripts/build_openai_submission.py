@@ -36,7 +36,7 @@ HOSTED_FIELDS = {
     "ingestion_status", "init_job_id", "job_id", "loading_status", "maintenance_active",
     "metric_offers", "metric_scope_losses", "reopened_dimensions", "allowed_filters",
     "revision_id", "generation_id", "editing_revision_id", "next_page", "metric_limit",
-    "decisions_before", "decisions_after",
+    "decisions_before", "decisions_after", "metric_limit_total", "metrics_total",
     "object_count_returned", "object_count_total", "object_details", "object_preview_truncated",
     "objects_preview", "organization_id", "organization_name", "pipeline_id", "plan_id", "refresh_job_id",
     "results_available", "retry_after_ms", "schedule_id", "selection_required", "staging_status",

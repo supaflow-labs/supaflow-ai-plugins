@@ -431,7 +431,7 @@ export function checkToolScopes(tool, clientType) {
 const sameNames = (values, names) => Array.isArray(values) &&
   isDeepStrictEqual([...values].sort(), [...names].sort());
 
-// Defaulting names to [] would hide all tables. Page is valid only on review reads.
+// Defaulting names to [] would hide all tables. Review and metrics reads accept a page number.
 function hasReviewSchema({ section, names, page } = {}) {
   return section?.type === 'string' && sameNames(section.enum, ['datasets','relationships','metrics','review']) &&
     names?.type === 'array' && names.default === undefined && names.items?.type === 'string' &&
