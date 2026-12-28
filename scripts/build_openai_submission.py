@@ -34,7 +34,7 @@ HOSTED_FIELDS = {
     "copy_from_identifier", "cron_schedule", "datasource_id", "error_message", "execution_id",
     "expires_in_seconds", "fully_qualified_name", "fully_qualified_source_object_name", "has_more",
     "ingestion_status", "init_job_id", "job_id", "loading_status", "maintenance_active",
-    "metric_offers", "metric_scope_losses", "reopened_dimensions", "allowed_filters",
+    "metric_offers", "metric_scope_losses", "reopened_dimensions", "allowed_filters", "ossie_yaml",
     "revision_id", "generation_id", "editing_revision_id", "next_page", "metric_limit",
     "decisions_before", "decisions_after", "metric_limit_total", "metrics_total",
     "object_count_returned", "object_count_total", "object_details", "object_preview_truncated",

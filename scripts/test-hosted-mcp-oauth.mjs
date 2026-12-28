@@ -433,7 +433,7 @@ const sameNames = (values, names) => Array.isArray(values) &&
 
 // Defaulting names to [] would hide all tables. Review and metrics reads accept a page number.
 function hasReviewSchema({ section, names, page } = {}) {
-  return section?.type === 'string' && sameNames(section.enum, ['datasets','relationships','metrics','review']) &&
+  return section?.type === 'string' && sameNames(section.enum, ['datasets','relationships','metrics','review','ossie']) &&
     names?.type === 'array' && names.default === undefined && names.items?.type === 'string' &&
     names.items.minLength === 1 && names.items.maxLength === 255 &&
     page?.type === 'integer' && page.default === undefined && page.exclusiveMinimum === 0 && page.maximum === 1000000;
@@ -461,14 +461,14 @@ function hasDraftChanges({ anyOf } = {}) {
 
 // Prepare and save must both support the same reviewed proposal. In particular,
 // defaulting add_dimensions to [] would turn a deferred choice into a decision.
-function hasDraftSchema({ changes, decisions, reviewed_catalog_ids: catalogs } = {}) {
+function hasDraftSchema({ ossie_yaml, changes, decisions, reviewed_catalog_ids: catalogs } = {}) {
   const batch = schema => schema?.type === 'array' && schema.maxItems === 200 &&
     isDeepStrictEqual(schema.default, []);
   const item = decisions?.items;
   const { path, decision, options } = item?.properties ?? {};
   const field = { type: 'string', minLength: 1, maxLength: 255 };
   const fields = { type: 'array', items: field };
-  return batch(changes) && hasDraftChanges(changes.items) && batch(decisions) && item?.type === 'object' &&
+  return ossie_yaml?.type === 'string' && ossie_yaml.minLength === 1 && batch(changes) && hasDraftChanges(changes.items) && batch(decisions) && item?.type === 'object' &&
     catalogs?.type === 'array' && catalogs.items?.type === 'string' && catalogs.items.format === 'uuid' &&
     item.additionalProperties === false && sameNames(item.required, ['path','decision']) &&
     path?.type === 'array' && path.items?.anyOf?.some(variant => variant.type === 'string') &&

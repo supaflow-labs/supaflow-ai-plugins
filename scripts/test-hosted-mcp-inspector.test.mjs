@@ -698,7 +698,7 @@ function authoringFixture() {
     if (name === 'models_revert_draft') required.push('action');
     if (name === 'models_validate') properties.mode = {type:'string', default:'missing'};
     if (name === 'models_get') {
-      properties.section = { type: 'string', enum: ['datasets','relationships','metrics','review'] };
+      properties.section = { type: 'string', enum: ['datasets','relationships','metrics','review','ossie'] };
       properties.names = { type: 'array', items: { type: 'string', minLength: 1, maxLength: 255 } };
       properties.page = { type: 'integer', exclusiveMinimum: 0, maximum: 1000000 };
     }
@@ -713,6 +713,7 @@ function authoringFixture() {
       const update = (section, properties) => change({type:'string', const:section}, {
         patch:{ type:'object', additionalProperties:false, properties },
       });
+      properties.ossie_yaml = { type: 'string', minLength: 1 };
       properties.changes = batch({anyOf:[
         change({type:'string', enum:sections}, {remove:{type:'boolean', const:true}}),
         update('datasets', {fields:{type:'array', items:{type:'object'}}}),
