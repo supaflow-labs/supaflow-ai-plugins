@@ -131,4 +131,6 @@ Preview `models_validate` and confirm estimated billable jobs before running mis
 
 ## Publish a Catalog model
 
-Preview `models_publish`. Report blockers, partial joins and empty metrics. Only publish a ready, reviewed diff after separate owner confirmation with the current approval and confirm=true. Verify through published metric tools only when offered.
+`models_publish` makes a checked draft live in Supaflow only. Preview it first. Report blockers, partial joins and empty metrics. Only publish a ready, reviewed diff after separate owner confirmation with the current approval and confirm=true. Verify through published metric tools only when offered.
+
+Only use `models_publish_to_warehouse` when the owner explicitly requests Snowflake or Databricks views. Never infer this from a request to publish a model. Send the datasource, live model name and target schema for an agent preview. Show the target, views, metrics, skipped metrics with reasons and lookup warnings. Ask for separate approval before repeating the original target with the preview's `job_id`, `approval` and `confirm=true`. For either job, poll with the original target and returned `job_id` only. Never resubmit automatically. Report each view's status and reason. Previously created views remain in place.

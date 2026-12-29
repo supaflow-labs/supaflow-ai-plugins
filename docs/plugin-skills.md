@@ -27,7 +27,7 @@ available over HTTPS or substitute for user confirmation.
 
 `supaflow-app` serves up to **15 skills** at `https://app.supa-flow.io/mcp`. The
 [hosted tool contract](../contracts/hosted-tools.json) lists 83 base tools and
-9 additional model authoring tools. Access depends on the account and workspace.
+10 additional model authoring tools. Access depends on the account and workspace.
 Restricted members get only the applicable sections of `using-supaflow`.
 Pass the resolved `workspace_id` on each workspace-scoped call.
 
@@ -48,7 +48,7 @@ lifecycle, Docker, filesystem or connector build requests to the hosted endpoint
 ### Local MCP
 
 `supaflow-cli` serves up to **7 skills** over stdio, with 97 base tools and
-9 additional model authoring tools. It uses the CLI's login and selected workspace.
+10 additional model authoring tools. It uses the CLI's login and selected workspace.
 Edit `using-supaflow-code` for routing, metrics, Catalog models, lineage and dbt,
 its `setup.md` for local access checks, and `supaflow-code-datasources`,
 `supaflow-code-pipelines`, `supaflow-code-jobs` or `supaflow-code-schedules`

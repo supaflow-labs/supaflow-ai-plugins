@@ -688,7 +688,7 @@ test('Inspector distinguishes numeric RPC errors from local tool lookup failures
 
 function authoringFixture() {
   const tools = fixtureTools();
-  const hints = [...destructive, 'models_save_draft', 'models_revert_draft', 'models_archive', 'models_publish'];
+  const hints = [...destructive, 'models_save_draft', 'models_revert_draft', 'models_archive', 'models_publish', 'models_publish_to_warehouse'];
   const models = contract.authoringTools.map(name => {
     const readOnlyHint = ['models_list','models_get','models_prepare_draft'].includes(name);
     const required = ['workspace_id'];
@@ -696,6 +696,7 @@ function authoringFixture() {
     if (name !== 'models_list') required.push('model','datasource');
     if (name === 'models_save_draft') required.push('approval','confirm');
     if (name === 'models_revert_draft') required.push('action');
+    if (name === 'models_publish_to_warehouse') required.push('schema');
     if (name === 'models_validate') properties.mode = {type:'string', default:'missing'};
     if (name === 'models_get') {
       properties.section = { type: 'string', enum: ['datasets','relationships','metrics','review','ossie'] };

@@ -493,7 +493,7 @@ function restrictedTools(contract, member, editor) {
   if (!editor) return contract.memberTools;
   const names = new Set(['workspaces_list','datasources_list','datasources_catalog', ...(member ? contract.memberTools : [])]);
   const expected = contract.tools.filter(name => names.has(name));
-  expected.splice(1, 0, ...contract.authoringTools.filter(name => !['models_validate','models_publish'].includes(name)));
+  expected.splice(1, 0, ...contract.authoringTools.filter(name => !['models_validate','models_publish','models_publish_to_warehouse'].includes(name)));
   return expected;
 }
 
@@ -506,8 +506,9 @@ export function checkCatalog(tools, contract, clientType, destructiveTools, memb
   } else {
     const offered = new Set(tools?.map(t => t.name));
     const extra = (contract.authoringTools ?? []).filter(name => offered.has(name));
-    const core = (contract.authoringTools ?? []).filter(n => !['models_validate','models_publish'].includes(n));
+    const core = (contract.authoringTools ?? []).filter(n => !['models_validate','models_publish','models_publish_to_warehouse'].includes(n));
     if (extra.length && (core.some(n => !offered.has(n)) ||
+        offered.has('models_publish') !== offered.has('models_publish_to_warehouse') ||
         (offered.has('models_validate') && !offered.has('models_publish')))) {
       throw new Error('Incomplete model authoring permissions in tools/list');
     }
@@ -536,6 +537,7 @@ export function checkCatalog(tools, contract, clientType, destructiveTools, memb
       const required = name === 'models_list' ? ['workspace_id'] : ['workspace_id','datasource','model'];
       if (name === 'models_save_draft') required.push('confirm','approval');
       if (name === 'models_revert_draft') required.push('action');
+      if (name === 'models_publish_to_warehouse') required.push('schema');
       const properties = inputSchema?.properties;
       if (!sameNames(inputSchema?.required, required) ||
           (name === 'models_get' && !hasReviewSchema(properties)) ||

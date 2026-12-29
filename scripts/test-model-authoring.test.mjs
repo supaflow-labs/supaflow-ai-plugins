@@ -161,11 +161,12 @@ function scenario(change = () => {}, slow = false) {
   return { calls, log, run, current };
 }
 
-test('runs every authoring tool, polls original jobs and finishes archived with the same publication', async () => {
+test('publishes in Supaflow without creating warehouse views, polls original jobs and finishes archived', async () => {
   const { calls, current, run } = scenario();
   await run();
   const count = name => calls.filter(([tool]) => tool === name);
-  assert.deepEqual(new Set(calls.map(([n]) => n).filter(n => n.startsWith('models_'))), new Set(contract.authoringTools));
+  assert.deepEqual(new Set(calls.map(([n]) => n).filter(n => n.startsWith('models_'))), new Set(contract.authoringTools.filter(name => name !== 'models_publish_to_warehouse')));
+  assert.equal(count('models_publish_to_warehouse').length, 0);
   assert.equal(count('models_validate').filter(([, a]) => a.confirm).length, 2);
   assert.equal(count('metric_query').length, 3); // includes archived rejection
   assert.equal(count('query_results').length, 5);
