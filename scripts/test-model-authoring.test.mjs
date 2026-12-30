@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { modelFixture, runModelAuthoring, hostedCall } from './model-authoring.mjs';
+import { lakeLifecycleCalls, modelFixture, runModelAuthoring, hostedCall } from './model-authoring.mjs';
 import { checkUndoPreview, declinedDescription } from './fixtures/model-undo.mjs';
 
 test('undo restores only the declined physical column description to pending', () => {
@@ -167,6 +167,7 @@ test('publishes in Supaflow without creating warehouse views, polls original job
   const count = name => calls.filter(([tool]) => tool === name);
   assert.deepEqual(new Set(calls.map(([n]) => n).filter(n => n.startsWith('models_'))), new Set(contract.authoringTools.filter(name => name !== 'models_publish_to_warehouse')));
   assert.equal(count('models_publish_to_warehouse').length, 0);
+  assert.deepEqual(new Set(lakeLifecycleCalls(contract)), new Set(['workspaces_list', ...calls.map(([name]) => name)]));
   assert.equal(count('models_validate').filter(([, a]) => a.confirm).length, 2);
   assert.equal(count('metric_query').length, 3); // includes archived rejection
   assert.equal(count('query_results').length, 5);
@@ -232,6 +233,90 @@ test('a slow key permits exactly one submission of the still-missing metric', as
   const { run, calls } = scenario(undefined, true);
   await run();
   assert.equal(calls.filter(([n, a]) => n === 'models_validate' && a.confirm).length, 3);
+});
+
+// Force two pages on the tiny Lake fixture. Give only the last diff page
+// approval, but put validation approval on the first plan summary.
+function paged(name, a, r) {
+  if (a.confirm) return;
+  if (name === 'models_validate') {
+    if (a.job_id) {
+      r.checks = r.checks.filter(c => c.job_id === a.job_id);
+      r.previews = r.previews.filter(p => p.job_id === a.job_id);
+      return;
+    }
+    r.failures ??= [];
+    r.status_counts = {};
+    for (const c of r.checks) r.status_counts[c.status] = (r.status_counts[c.status] ?? 0) + 1;
+    r.checks = a.preview_cursor ? r.checks.slice(1) : r.checks.slice(0, 1);
+    r.previews = [];
+    if (a.mode === 'poll' || a.preview_cursor) delete r.approval;
+  } else if (['models_prepare_draft', 'models_publish', 'models_revert_draft'].includes(name)) {
+    const second = !!a.preview_cursor;
+    r.counts = { after: 1, checks: r.checks?.length ?? 0 };
+    r.items = second ? (r.checks ?? []).map(value => ({ section: 'checks', value }))
+      : [{ section: 'after', value: r.after ?? {name: a.model} }];
+    delete r.after;
+    delete r.checks;
+    if (!second) delete r.approval;
+  } else return;
+  r.next_cursor = a.preview_cursor ? null : 'second-page';
+}
+
+test('uses complete draft reviews, first-page validation approval and only the submitted jobs for samples', async () => {
+  const { run, calls, current } = scenario(paged, true);
+  await run();
+  const validation = calls.filter(([tool]) => tool === 'models_validate').map(([,a]) => a);
+  assert.equal(validation.filter(a => a.confirm).length, 3);
+  assert.deepEqual(validation.filter(a => a.job_id).map(a => a.job_id), ['bad','key','metric']);
+  assert.ok(validation.every(a => !a.job_id || (a.mode === 'poll' && !a.confirm && !a.preview_cursor)));
+  assert.ok(calls.every(([,a]) => !a.preview_cursor || (!a.confirm && !a.approval)));
+  assert.ok(calls.some(([name,a]) => name === 'models_prepare_draft' && a.preview_cursor));
+  assert.equal(current().archived, true);
+});
+
+for (const [reason, corrupt] of [
+  ['early approval', r => { r.approval = 'too early'; }],
+  ['missing entries', r => { r.items = []; }],
+  ['looping cursor', r => { r.next_cursor = 'second-page'; delete r.approval; }],
+  ['changed head', r => { if (!r.next_cursor) r.editing_revision_id = 'changed'; }],
+]) {
+  test('rejects a paged draft before saving on ' + reason, async () => {
+    const {run, calls} = scenario((name,a,r) => {
+      paged(name,a,r);
+      if (name === 'models_prepare_draft') corrupt(r);
+    });
+    await assert.rejects(run(), /Premature approval|Incomplete review|Invalid review cursor|Changed review/);
+    assert.ok(!calls.some(([,a]) => a.confirm));
+  });
+}
+
+test('a job finishing between validation pages restarts only the poll and discards stale rows', async () => {
+  let stale = true;
+  const { run, calls, current } = scenario((name, a, r) => {
+    paged(name, a, r);
+    if (name !== 'models_validate' || a.mode !== 'poll' || !stale) return;
+    if (a.preview_cursor) {
+      stale = false;
+      throw Error('REVIEW_CHANGED');
+    }
+    r.checks = [{ kind: 'key', status: 'running', job_id: 'bad' }];
+    r.status_counts = { running: 1, blocked: 1 };
+  });
+  await run();
+  assert.equal(stale, false);
+  assert.equal(calls.filter(([n, a]) => n === 'models_validate' && a.confirm).length, 2);
+  assert.equal(current().archived, true);
+});
+
+test('rejects a validation sample for a different job without resubmission', async () => {
+  const {run, calls, current} = scenario((name,a,r) => {
+    paged(name,a,r);
+    if (name === 'models_validate' && a.job_id) r.previews = [{job_id:'other'}];
+  });
+  await assert.rejects(run(), /Wrong validation detail/);
+  assert.equal(calls.filter(([name,a]) => name === 'models_validate' && a.confirm).length, 1);
+  assert.equal(current().archived, true);
 });
 
 test('transient result reads are retried without submitting another query', async () => {

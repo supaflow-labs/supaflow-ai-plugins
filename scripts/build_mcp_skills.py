@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 
 from build_openai_submission import HOSTED_SKILLS, ROOT, TASK_SKILLS
-from validate import CODE_SKILLS
+from validate import CODE_SKILLS, EXPECTED_MCP_URL
 
 SOURCES = {
     "hosted": ("supaflow", HOSTED_SKILLS, "using-supaflow", ("safety.md", "response-contracts.md")),
@@ -25,6 +25,11 @@ def read(folder: Path, name: str, filename: str) -> str:
 def portable(text: str, surface: str) -> str:
     """Remove routes and diagnostics only available in the installed plugin."""
     if surface == "hosted":
+        # Keep the public package pinned. DEV and production serve the same
+        # catalog, including the entry gate embedded in each hosted task.
+        text = text.replace(f"the hosted Supaflow connection at `{EXPECTED_MCP_URL}`.",
+                            "the verified Supaflow connection for the requested environment. "
+                            "Never switch endpoints to resolve an access or tool error.")
         text = re.sub(r" For Python connector development or private-agent operations, .*", "", text)
         text = re.sub(r"^\| .*?\]\(\.\./(?:build-supaflow-connector|manage-supaflow-agent)/.*\n",
                       "", text, flags=re.M)

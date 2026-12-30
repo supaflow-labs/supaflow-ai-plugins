@@ -47,6 +47,65 @@ class McpSkillsTests(unittest.TestCase):
         self.assertRegex(guide, r"(?i)after .*confirm.*`datasources_get`")
         self.assertNotIn("export PRIVATE_KEY", "\n".join(self.hosted.values()))
 
+    def test_hosted_workflows_stay_on_the_selected_connection(self):
+        # The same catalog is served on DEV and production. Its copied entry
+        # gates must never direct a client to change environments.
+        source = ROOT / "plugins/supaflow/skills/using-supaflow/SKILL.md"
+        self.assertIn(build.EXPECTED_MCP_URL, source.read_text())
+        for name in HOSTED_SKILLS:
+            entry = "SKILL.md" if name == "using-supaflow" else "entry.md"
+            gate = self.hosted[f"{name}/{entry}"].split("## Connection and workspace gate")[0]
+            with self.subTest(name=name):
+                self.assertNotIn("https://app.supa-flow.io/mcp", gate)
+                self.assertRegex(gate, r"(?i)verified.*connection.*never switch")
+
+    def test_model_review_keeps_proposals_and_permissions_separate(self):
+        # A restricted editor may see only the authoring section. Keep the
+        # comparison and permission checks there, independent of query access.
+        text = self.hosted["using-supaflow/SKILL.md"]
+        edit = text.split("## Edit a Catalog model\n")[1].split("\n## ")[0]
+        self.assertRegex(edit, r"Auto Ontology.*Catalog")
+        self.assertRegex(edit, r"(?i)compare.*datasets.*relationships.*editing_revision_id.*generation_id")
+        self.assertRegex(edit, r"dataset\.field.*allowed_dimensions.*allowed_filters")
+        self.assertRegex(edit, r"(?i)filter.*already.*breakdown.*never.*broaden")
+        self.assertRegex(edit, r"(?i)never split.*Ossie.*Catalog")
+        self.assertRegex(edit, r"binding_issues.*catalog_ids.*reviewed_catalog_ids.*binding_changes")
+        self.assertRegex(edit, r"Only curated columns.*SQL and joins.*Stop if any dependency is uncertain")
+        self.assertRegex(edit, r"(?i)ambiguous.*Review changed bindings")
+        self.assertRegex(edit, r"(?i)next_cursor.*preview_cursor.*null.*final page.*approval.*REVIEW_CHANGED")
+        self.assertRegex(edit, r"single item.*64 KiB.*own page.*truncates.*stop.*before confirming")
+        self.assertRegex(edit, r"confirm=true.*omitting.*preview_cursor")
+        self.assertNotRegex(edit, r"models_publish|models_validate|query_execute")
+        self.assertRegex(edit, r"draft, publication and revert previews.*items.*verify section counts")
+        self.assertLess(edit.index("next_cursor"), edit.index("ossie_yaml"))
+
+    def test_semantic_guidance_survives_both_catalogs(self):
+        # These named sections are also selected independently by the app.
+        def section(text, heading):
+            return text.split(f"## {heading}\n", 1)[1].split("\n## ", 1)[0]
+
+        hosted = self.hosted["using-supaflow/SKILL.md"]
+        local = self.local["using-supaflow-code/SKILL.md"]
+        for heading in ("Answer a business question", "Validate a Catalog model", "Publish a Catalog model"):
+            with self.subTest(heading=heading):
+                self.assertEqual(section(hosted, heading), section(local, heading))
+        query = section(hosted, "Answer a business question")
+        self.assertRegex(query, r"`eq`.*scalar.*`in`.*100.*distinct.*same type")
+        self.assertRegex(query, r"`gte`.*`lt`.*date.*timestamp")
+        self.assertRegex(query, r"(?i)pin.*revision.*metric_query")
+        self.assertNotRegex(query, r"models_|query_execute")
+        validation = section(hosted, "Validate a Catalog model")
+        self.assertRegex(validation, r"estimated_jobs.*sql_bytes.*SQL.*scanned.*credit")
+        self.assertRegex(validation, r"first summary.*approval.*confirmation.*confirm=true.*omitting the cursor")
+        self.assertRegex(validation, r"interrupted.*submitted job IDs.*poll.*fresh confirmation")
+        self.assertRegex(validation, r"status_counts.*expires_at.*next_cursor.*preview_cursor.*null.*fresh poll")
+        self.assertRegex(validation, r"private samples.*poll.*job_id.*this draft.*Omit `preview_cursor`.*all its checks")
+        publish = section(hosted, "Publish a Catalog model")
+        self.assertRegex(publish, r"(?i)revision.*publication_id.*historical")
+        self.assertRegex(publish, r"(?i)fingerprint.*lookup.*unique")
+        self.assertRegex(publish, r"(?i)same owner.*entire.*plan")
+        self.assertRegex(publish, r"(?i)partial approval.*stop")
+
     def test_generated_review_survives_export_and_scoped_editor_extraction(self):
         sections = []
         for files, entry in [(self.hosted, "using-supaflow"), (self.local, "using-supaflow-code")]:
@@ -54,6 +113,8 @@ class McpSkillsTests(unittest.TestCase):
             section = text.split("## Edit a Catalog model\n", 1)[1].split("\n## ", 1)[0]
             sections.append(section)
             # Restricted editors receive this section without the other guides.
+            self.assertRegex(section, r"(?i)new dataset.*exact.*case.*name.*canonical_type.*precision.*scale")
+            self.assertRegex(section, r"(?i)warehouse.*name alone.*never guess")
             self.assertRegex(section, r'models_get\(section="review"\).*metric_offers')
             self.assertRegex(section, r"`names`.*exact.*alias.*table name")
             self.assertRegex(section, r"alias.*multiple schemas.*referencing table")
@@ -75,7 +136,14 @@ class McpSkillsTests(unittest.TestCase):
                 self.assertIn(field, section)
             self.assertIn("Impact Analysis", text)
             self.assertNotIn("dbt_lineage", section)
-        self.assertEqual(*sections)
+        # Transport-specific fallback for an oversized replacement import is
+        # the sole difference. Keep the rest byte-identical, including guards.
+        hosted, local = sections
+        hosted_limit = "If the hosted request exceeds 4 MiB including JSON, use Catalog for the whole file."
+        local_limit = "If the file is too large for the client, use Catalog or the local CLI’s `--ossie-file` for the whole file."
+        self.assertIn(hosted_limit, hosted)
+        self.assertIn(local_limit, local)
+        self.assertEqual(hosted.replace(hosted_limit, local_limit), local)
 
     def test_cancel_uses_the_status_available_for_each_job(self):
         for files, entry, jobs in [(self.hosted, "using-supaflow", "supaflow-jobs"),
@@ -90,6 +158,7 @@ class McpSkillsTests(unittest.TestCase):
             for guard in ["queued", "picked", "running", "immediately before", "once", "verify"]:
                 self.assertIn(guard, rule)
             guide = files[jobs + "/SKILL.md"]
+            self.assertRegex(guide, r'models_validate\(mode="poll"\).*job_id.*every check sharing')
             for source in ["models_validate", "query_results", "jobs_status"]:
                 self.assertIn(source, guide)
                 self.assertIn(source, self.hosted["using-supaflow/safety.md"])

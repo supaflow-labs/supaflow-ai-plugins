@@ -9,6 +9,12 @@ function check(ok, reason) {
   if (!ok) throw new Error(reason);
 }
 
+// Discovery must include warehouse publication. The managed Lake fixture
+// publishes only in Supaflow and must never request native view creation.
+export function lakeLifecycleCalls(contract) {
+  return ['workspaces_list', ...contract.authoringTools.filter(name => name !== 'models_publish_to_warehouse'), ...metricCalls];
+}
+
 export function modelFixture(mode, env = process.env) {
   check(['cli', 'stdio', 'hosted'].includes(mode), 'Choose hosted, cli or stdio');
   check(env.SUPAFLOW_APP_URL === 'http://localhost:3000' &&
@@ -64,7 +70,8 @@ export async function runModelAuthoring(call, { datasource, schema }, { log = co
           await sleep(Math.max(intervalMs, error.retryAfterMs || 0));
           continue;
         }
-        throw Error(name + ' failed' + (code ? ' ' + code : '') + (denial ? ' expecting ' + denial : ''));
+        const failure = Error(name + ' failed' + (code ? ' ' + code : '') + (denial ? ' expecting ' + denial : ''));
+        throw Object.assign(failure, { code });
       }
     }
     check(!denial, name + ' unexpectedly accepted ' + denial);
@@ -73,6 +80,46 @@ export async function runModelAuthoring(call, { datasource, schema }, { log = co
   function approved(input, preview) {
     check(preview.approval, 'Missing approval');
     return { ...input, confirm: true, approval: preview.approval };
+  }
+  // Follow read cursors only. Never replay a confirmed submission to get another page.
+  async function review(name, args) {
+    const first = await invoke(name, args);
+    if (!('next_cursor' in first)) return first;
+    const validation = name === 'models_validate';
+    const summary = validation ? first.status_counts : first.counts;
+    const counts = new Map(Object.keys(summary).map(k => [k, 0]));
+    const count = key => {
+      check(counts.has(key), 'Unexpected review entry');
+      counts.set(key, counts.get(key) + 1);
+    };
+    const checks = [], seen = new Set();
+    let page = first, after;
+    for (;;) {
+      check(page.editing_revision_id === first.editing_revision_id &&
+        same(validation ? page.status_counts : page.counts, summary), 'Changed review');
+      if (validation) {
+        check(!page.submitted.length && !page.failures.length && !page.previews.length,
+          'Unexpected work, failure or samples in validation summary');
+        checks.push(...page.checks);
+        for (const c of page.checks) count(c.status);
+      } else {
+        check(!page.approval || page.next_cursor === null, 'Premature approval');
+        for (const {section, value} of page.items) {
+          count(section);
+          if (section === 'after') after = value;
+          if (section === 'checks') checks.push(value);
+        }
+      }
+      if (page.next_cursor === null) break;
+      check(page.next_cursor && !seen.has(page.next_cursor), 'Invalid review cursor');
+      seen.add(page.next_cursor);
+      page = await invoke(name, { ...args, preview_cursor: page.next_cursor });
+    }
+    for (const [key, count] of Object.entries(summary))
+      check(counts.get(key) === count, 'Incomplete review');
+    // The fixture only consumes the draft name and publication check IDs.
+    if (validation) return { ...first, checks };
+    return { ...first, after, checks, approval: page.approval };
   }
   async function find(archived) {
     for (let page = 1; page <= 1000; page++) {
@@ -93,7 +140,7 @@ export async function runModelAuthoring(call, { datasource, schema }, { log = co
   }
   async function save(changes, expected) {
     const args = { ...target, changes };
-    const preview = await invoke('models_prepare_draft', args);
+    const preview = await review('models_prepare_draft', args);
     check(preview.model === model && preview.after.name === model && preview.editing_revision_id === expected &&
       preview.generation_id === null, 'Unexpected editing head');
     const input = approved(args, preview);
@@ -133,17 +180,25 @@ export async function runModelAuthoring(call, { datasource, schema }, { log = co
     }
     const submitted = await submit(plan);
     const read = () => poll(async () => {
-      const r = await invoke('models_validate', { ...target, mode: 'poll' });
+      let r;
+      try {
+        r = await review('models_validate', { ...target, mode: 'poll' });
+      } catch (error) {
+        // A job can finish between pages. Drop the partial set and restart
+        // the read within the existing timeout, never the submission.
+        if (error.code === 'REVIEW_CHANGED') return null;
+        throw error;
+      }
       check(!r.submitted.length && !r.failures.length && r.editing_revision_id === revision, 'Unexpected validation work or failure');
       return r;
-    }, r => r.checks.some(c => pending(c.status)));
+    }, r => !r || r.checks.some(c => pending(c.status)));
     let result = await read();
     // The server may return after the key's time budget, before starting the metric.
     const onlyMetricMissing = r => r.checks.length === 2 &&
       r.checks.some(c => c.kind === 'key' && c.status === 'pass' && c.job_id === submitted[0]) &&
       r.checks.some(c => c.kind === 'metric' && c.status === 'missing' && !c.job_id);
     if (!bad && submitted.length === 1 && onlyMetricMissing(result)) {
-      const remaining = await invoke('models_validate', args);
+      const remaining = await review('models_validate', args);
       check(remaining.editing_revision_id === revision && remaining.estimated_jobs === 1 &&
         !remaining.submitted.length && onlyMetricMissing(remaining), 'Validation plan changed');
       const next = await submit(remaining);
@@ -153,6 +208,15 @@ export async function runModelAuthoring(call, { datasource, schema }, { log = co
     }
     const key = result.checks.find(c => c.kind === 'key');
     const measure = result.checks.find(c => c.kind === 'metric');
+    if (result.status_counts) {
+      for (const job_id of submitted) {
+        const detail = await invoke('models_validate', { ...target, mode: 'poll', job_id });
+        check(detail.editing_revision_id === revision && !detail.submitted.length && !detail.failures.length &&
+          same(detail.checks, result.checks.filter(c => c.job_id === job_id)) &&
+          detail.previews.length === 1 && detail.previews[0].job_id === job_id, 'Wrong validation detail');
+        result.previews.push(detail.previews[0]);
+      }
+    }
     const rows = c => result.previews.find(p => p.job_id === c.job_id)?.rows;
     check(result.ready === !bad && key.status === (bad ? 'failed' : 'pass') &&
       measure.status === (bad ? 'blocked' : 'pass') && same(rows(key), [[0, 2, 0, bad ? 1 : 0]]) &&
@@ -202,16 +266,16 @@ export async function runModelAuthoring(call, { datasource, schema }, { log = co
     await invoke('models_revert_draft', { ...target, action: 'undo' }, 'INVALID_UNDO');
     await invoke('models_revert_draft', { ...target, action: 'discard' }, 'ARCHIVE_REQUIRED');
     await validate(true, first);
-    const blocked = await invoke('models_publish', target);
+    const blocked = await review('models_publish', target);
     check(blocked.ready === false && !blocked.approval, 'Blocked publication offered approval');
     await discover(false);
     const repaired = await save([{ section: 'datasets', name: table, patch: { primary_key: ['customer_key'] } }], first);
     const ids = await validate(false, repaired);
-    const previous = await invoke('models_publish', target);
+    const previous = await review('models_publish', target);
     const wording = description => [{ section: 'metrics', name: metric, patch: { description } }];
     const edited = await save(wording('Synthetic validation trial'), repaired);
     await invoke('models_publish', approved(target, previous), 'REVIEW_CHANGED');
-    const publish = await invoke('models_publish', target);
+    const publish = await review('models_publish', target);
     check(publish.ready && publish.editing_revision_id === edited && same(publish.checks.map(c => c.job_id), ids),
       'Wording edit lost validated evidence');
     const { publication_id, publication } = await invoke('models_publish', approved(target, publish));
@@ -233,7 +297,7 @@ export async function runModelAuthoring(call, { datasource, schema }, { log = co
     log('PASS USD 24000, Northstar 12200, Orchard 11800');
     const temporary = await save(wording('Temporary draft'), publication_id);
     const discard = { ...target, action: 'discard' };
-    const preview = await invoke('models_revert_draft', discard);
+    const preview = await review('models_revert_draft', discard);
     check(preview.editing_revision_id === temporary && preview.action === 'discard', 'Wrong discard target');
     await invoke('models_revert_draft', approved(discard, preview));
     const live = await find(false);

@@ -5,7 +5,7 @@ description: Inspect, monitor, diagnose, or cancel a Supaflow job using local CL
 
 # Local jobs
 
-Read [entry rules](../using-supaflow-code/SKILL.md) and [setup](../using-supaflow-code/setup.md). Reuse the exact job ID returned by the triggering operation. For validation, use `models_validate(mode="poll")` on the same model and match the editing revision, check ID and job ID. Name every check sharing the job before cancelling. For a published metric, use `query_results` with the exact job ID. Stop if the matching status is unavailable.
+Read [entry rules](../using-supaflow-code/SKILL.md) and [setup](../using-supaflow-code/setup.md). Reuse the exact job ID returned by the triggering operation. For validation, use `models_validate(mode="poll")` with the exact `job_id` on the same model and match the editing revision, check ID and job ID. Name every check sharing the job before cancelling. For a published metric, use `query_results` with the exact job ID. Stop if the matching status is unavailable.
 
 For ordinary jobs, poll `jobs_status` or `supaflow jobs status <id> --summary --json`, not full job details. Follow the user's monitoring time limit; if observation must stop, report the last actual state and ID rather than claiming completion. Do not invent a job ID from a pipeline or schedule ID.
 
