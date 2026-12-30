@@ -697,7 +697,12 @@ function authoringFixture() {
     if (name === 'models_save_draft') required.push('approval','confirm');
     if (name === 'models_revert_draft') required.push('action');
     if (name === 'models_publish_to_warehouse') required.push('schema');
-    if (name === 'models_validate') properties.mode = {type:'string', default:'missing'};
+    if (['models_prepare_draft','models_validate','models_publish','models_revert_draft'].includes(name))
+      properties.preview_cursor = { type: 'string' };
+    if (name === 'models_validate') {
+      properties.mode = {type:'string', enum:['missing','all','poll'], default:'missing'};
+      properties.job_id = {type:'string', format:'uuid'};
+    }
     if (name === 'models_get') {
       properties.section = { type: 'string', enum: ['datasets','relationships','metrics','review','ossie'] };
       properties.names = { type: 'array', items: { type: 'string', minLength: 1, maxLength: 255 } };
@@ -755,6 +760,23 @@ test('optional model workflows require complete editor access and owner-only val
   const verify = extra => checkCatalog([...tools.slice(0,2), ...extra, ...tools.slice(2)], contract, 'inspector', hints);
   verify([]);
   verify(models);
+  for (const tool of ['models_prepare_draft','models_validate','models_publish','models_revert_draft']) {
+    const broken = structuredClone(models);
+    delete broken.find(t => t.name === tool).inputSchema.properties.preview_cursor;
+    assert.throws(() => verify(broken), /Unexpected model tool schema/);
+  }
+  for (const corrupt of [
+    p => { delete p.job_id; },
+    p => { p.job_id.format = 'date'; },
+    p => { p.mode.enum.pop(); },
+  ]) {
+    const broken = structuredClone(models);
+    corrupt(broken.find(t => t.name === 'models_validate').inputSchema.properties);
+    assert.throws(() => verify(broken), /Unexpected model tool schema/);
+  }
+  const acceptsCursor = structuredClone(models);
+  acceptsCursor.find(t => t.name === 'models_save_draft').inputSchema.properties.preview_cursor = {type:'string'};
+  assert.throws(() => verify(acceptsCursor), /Unexpected model tool schema/);
   verify(models.slice(0,7));
   verify(models.filter(t => t.name !== 'models_validate'));
   const preview = models.find(t=>t.name==='models_prepare_draft');

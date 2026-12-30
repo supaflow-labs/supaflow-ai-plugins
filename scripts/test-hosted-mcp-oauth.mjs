@@ -541,9 +541,13 @@ export function checkCatalog(tools, contract, clientType, destructiveTools, memb
       const properties = inputSchema?.properties;
       if (!sameNames(inputSchema?.required, required) ||
           (name === 'models_get' && !hasReviewSchema(properties)) ||
-          (name === 'models_validate' && properties?.mode?.default !== 'missing') ||
+          (['models_prepare_draft','models_validate','models_publish','models_revert_draft'].includes(name) &&
+            properties?.preview_cursor?.type !== 'string') ||
+          (name === 'models_validate' && (properties?.mode?.default !== 'missing' ||
+            !sameNames(properties.mode.enum, ['missing','all','poll']) ||
+            properties.job_id?.type !== 'string' || properties.job_id.format !== 'uuid')) ||
           (['models_save_draft','models_prepare_draft'].includes(name) && !hasDraftSchema(properties)) ||
-          (name === 'models_save_draft' && (annotations?.destructiveHint !== true ||
+          (name === 'models_save_draft' && (properties.preview_cursor || annotations?.destructiveHint !== true ||
             properties.confirm?.type !== 'boolean' || properties.confirm.const !== true ||
             properties.approval?.type !== 'string' || properties.approval.minLength !== 64 ||
             properties.approval.maxLength !== 64)))
@@ -1653,12 +1657,12 @@ export async function runHosted(authoring) {
       console.log(`PASS hosted skills/list and skills/get verified skills=${result.skills} resources=${result.resources} tools_covered=${result.tools_covered}`);
     }
     if (authoring) {
-      const { hostedCall, metricCalls, runModelAuthoring } = await import('./model-authoring.mjs');
+      const { hostedCall, lakeLifecycleCalls, metricCalls, runModelAuthoring } = await import('./model-authoring.mjs');
       const required = [...contract.authoringTools, ...metricCalls];
       if (required.some(name => !expectedTools.includes(name))) throw new Error('Full model authoring access required');
       const { workspaces } = content(await client.callTool('workspaces_list', {}));
       if (!workspaces.some(w => w.id === authoring.workspace)) throw Error('Fixture workspace unavailable');
-      expectedTools = [...required, 'workspaces_list'];
+      expectedTools = lakeLifecycleCalls(contract);
       await runModelAuthoring(hostedCall(client, authoring.workspace), authoring);
       lifecycleCompleted = true;
       return;
