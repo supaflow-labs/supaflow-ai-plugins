@@ -107,7 +107,7 @@ Use only offered tools. Resolve `workspaces_list`, then `datasources_list` and `
 
 For a new dataset, preserve the exact discovered case of every source identifier. Copy each field’s `name` and `canonical_type` from the catalog, plus `precision` and `scale` when present. A warehouse can reject a name alone. Never guess a missing type.
 
-Without `section`, `models_get` returns a summary with revision metadata and counts only. Always specify `section` with `names`. Use `datasets` for tables and fields, `relationships` for joins, `metrics` for formulas and `review` for proposals. If `metric_limit_total` is positive, read the review for skipped tables.
+Without `section`, `models_get` returns a summary with revision metadata and counts only. Always specify `section` with `names`. Use `datasets` for tables and fields, `relationships` for joins, `metrics` for formulas and `review` for proposals.
 
 For large draft, publication and revert previews, read every change in `items` by `section` and `value`. Repeat the identical preview with `next_cursor` as `preview_cursor` until null. Resolve field sets across pages and verify section counts. Only the final page can supply `approval`. On `REVIEW_CHANGED`, read the head and restart the preview. A single item over the 64 KiB target gets its own page. If the client truncates a page, stop and review the complete change in Catalog before confirming.
 
@@ -122,7 +122,6 @@ Call `models_get(section="review")` on the current head without `revision_id` fo
 - Only the review and metrics sections of `models_get` accept `page`. Keep the same filter and follow `next_page` until `null`, even if an array is empty.
 - Only `section="review"` returns decisions. Use `section="metrics"` with `names` for exact metric names. Filtering happens before paging. Check `metrics_total` and restart if the revision changes.
 - Review paths, offers and saved decisions page independently. Match by exact path across pages, including `alternative.path`. Restart if `generation_id` or `editing_revision_id` changes.
-- Report tables in `metric_limit` as skipped for size. Never treat a skip as deletion or rejection.
 
 For structural suggestions, compare the relevant `datasets` or `relationships` with `models_get` at both revisions. Use `revision_id` set to `editing_revision_id` for current values and `generation_id` for proposed values. Show both before deciding. If there is no current revision, label the additions as proposals.
 
